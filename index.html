@@ -753,6 +753,8 @@ const mfKort = v => v ? 'v' + v.versie + (v.naam ? ' · ' + v.naam : '') : '';
 /* nov 2026: per gebruiker in de database (tabel mf_gezien), niet meer per browser: de melding blijft staan tot deze gebruiker zelf de klant opent
    of op 'ik begrijp het' klikt, wat een ander ook al gedaan heeft. Nog niets vastgelegd = de vorige formule gezien (dus melding). */
 const mfGezien = k => MFG[k] != null ? MFG[k] : null;
+/* klant die pas na het ingaan van de leidende formule is opgevoerd: geen melding en geen patchnote over oud naar nieuw */
+const mfNaFormule = (code, k) => { try{ const va = mfVoor(k); if (!va || !va.op) return false; const L = DATASETS.filter(x => x.tool_code === code && x.klant_code === k); if (!L.length) return false; const eerste = L.reduce((m, x) => !m || x.op < m ? x.op : m, null); return !!eerste && new Date(eerste) > new Date(va.op); }catch(e){ return false; } };
 const mfVorige = v => { const o = MFH.filter(x => x.versie < v.versie).sort((a, b) => b.versie - a.versie)[0]; return o ? o.versie : v.versie; };
 async function mfZetGezien(k, v){ if (MFG[k] === v) return; MFG[k] = v;
   try{ const {error} = await sb.from('mf_gezien').upsert({klant_code: k, versie: v, op: new Date().toISOString()}, {onConflict: 'user_id,klant_code'}); if (error) console.warn('formule gezien', error.message); }catch(e){ console.warn('formule gezien', e); } }
@@ -859,6 +861,7 @@ async function verversCtTegels(code){
     const k = el.dataset.kr, d = DATASETS.find(x => x.tool_code === code && x.klant_code === k); if (!d) continue;
     const va = mfVoor(k); if (!va) continue;
     let gz = mfGezien(k); if (gz == null || !MFH.some(v => v.versie === gz)) gz = mfVorige(va);
+    if (mfNaFormule(code, k)) gz = va.versie;
     const t = await ctTel(d, va); if (!t) continue;
     const oud = gz !== va.versie ? await ctTel(d, MFH.find(v => v.versie === gz)) : null;
     if (!document.body.contains(el)) return;
@@ -996,7 +999,7 @@ function renderKlanten(code){
       ${code === 'controle_marktwaarde' && d ? `<span class="kgraf" data-kg="${esc(k.code)}"></span>` : ''}
       <span class="t"${code === 'controle_marktwaarde' ? ` title="${esc(info)}"` : ''}>${esc(k.naam)}</span>
       <span class="v online" id="online-${esc(k.code)}"></span>
-      ${code === 'controle_marktwaarde' && d ? `<span class="pnrij">${MFH.length > 1 && !MFK[k.code] ? `<span class="tegelactie" data-mfnote="${esc(k.code)}" title="Kort overzicht: wat betekent de nieuwe modelmatige formule (${esc(mfKort(MFH[0]))}) voor deze klant">Patchnote</span>` : ''}<span class="ts-open">Openen</span></span>` : ''}
+      ${code === 'controle_marktwaarde' && d ? `<span class="pnrij">${MFH.length > 1 && !MFK[k.code] && !mfNaFormule(code, k.code) ? `<span class="tegelactie" data-mfnote="${esc(k.code)}" title="Kort overzicht: wat betekent de nieuwe modelmatige formule (${esc(mfKort(MFH[0]))}) voor deze klant">Patchnote</span>` : ''}<span class="ts-open">Openen</span></span>` : ''}
       <span class="ts-voet">${d ? `<span class="ts-pil" title="${esc(info)}">${esc(new Date(d.op).toLocaleDateString('nl-NL', {day: 'numeric', month: 'short'}))}</span>` : ''}${(ADM || magUploaden(tool)) && d ? `<span class="tegelactie" data-dataklant="${esc(k.code)}" title="tool openen in Data &amp; import om nieuwe data in te lezen en te publiceren">${code === 'controle_marktwaarde' ? '⇪' : '⇪ data'}</span>` : ''}${code === 'controle_marktwaarde' && d ? '' : '<span class="ts-open">Openen →</span>'}</span></button>`; }).join('')
     + (ADM || magUploaden(tool) ? '<button class="tegel nieuw" id="nieuweklant">+ Nieuwe klant</button>' : '')
     + (!lijst.length && !ADM && !magUploaden(tool) ? '<p class="klein">Nog geen klanten met data voor deze tool.</p>' : '');

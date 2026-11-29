@@ -793,7 +793,7 @@ async function ctPunten(d, v){
   for (const c of P.rows){ const x = Object.assign({}, c); if (c.inp && typeof c.inp === 'object') x.inp = Object.assign({}, c.inp); if (c.rk) x.rk = Object.assign({}, c.rk); if (c.o2) x.o2 = Object.assign({}, c.o2); delete x._inp;
     if (x.wws === undefined && P.wws.has(String(x.id))) x.wws = P.wws.get(String(x.id));
     try{ K.herreken(x, cfg, T); }catch(e){} if (!(x.mf > 1)) continue; const a = K.isAandacht(x, T, false);
-    uit.push({h: (x.inp && x.inp.hlw) || x.hlw || null, kf: x.kf, kft: (x.o2 && x.o2.kfthi) || x.kf, mf: x.mf, vhe: +x.vhe || 0, aan: !!(a && a.aan), net: !!(a && !a.aan && a.sc && a.sc.du > 0)}); }
+    uit.push({h: (x.ch > 0 && x.lw_vhe > 0 ? x.ch * 12 / x.lw_vhe : null) || (x.inp && x.inp.hlw) || x.hlw || null, bg: /student|flexwon|extramur|onzelfst|onzst/.test(((x.naam || '') + ' ' + (x.subtype || '') + ' ' + (x.type || '')).toLowerCase()), kf: x.kf, kft: (x.o2 && x.o2.kfthi) || x.kf, mf: x.mf, vhe: +x.vhe || 0, aan: !!(a && a.aan), net: !!(a && !a.aan && a.sc && a.sc.du > 0)}); }
   return PKP[sl] = {punten: uit, band: (T.kfBand > 0 ? T.kfBand : 7.5) / 100, cfg}; }
 function ctGrafiek(el, D, soort){
   if (!el || !D || !D.punten.length){ if (el) el.innerHTML = ''; return; } const K = window.TTKERN, P = D.punten, c = (x, y, r, k) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" style="fill:${k === 2 ? 'var(--bad)' : k === 1 ? '#E08A1E' : 'var(--ok)'}"${k === 2 ? ' stroke="#fff" stroke-width=".8"' : k === 1 ? ' fill-opacity=".9"' : ' fill-opacity=".6"'}/>`, kl = p => p.aan ? 2 : p.net ? 1 : 0;
@@ -807,7 +807,7 @@ function ctGrafiek(el, D, soort){
       <line x1="180" x2="180" y1="4" y2="${B}" style="stroke:var(--ok)"/><line x1="0" x2="${W}" y1="${B}" y2="${B}" style="stroke:var(--hair2)"/>${s}${tx(30, '−20%')}${tx(180 - b * sch, '−' + nl(b, 1) + '%')}${tx(180, 'formule')}${tx(180 + b * sch, '+' + nl(b, 1) + '%')}${tx(330, '+20%')}</svg>`;
     el.title = 'Elke stip is een complex: hoeveel de factor van de taxatie afwijkt van de modelmatige factor. Groen = binnen de marge, oranje = net buiten de marge (KF of leegwaarderatio), rood = aandachtscomplex. Donkere zone = marge, lichte zone = net buiten de marge.'; return; }
   /* bollengrafiek: huur/leegwaarde tegen factor, assen op het gebied waar 96% van de complexen ligt; uitschieters op de rand */
-  const Q = P.filter(p => p.h > 0 && p.kf > 0); if (!Q.length){ el.innerHTML = ''; return; }
+  const Q = P.filter(p => p.h > 0 && p.kf > 0 && !p.bg);   /* zelfde bollen en dezelfde huur/leegwaarde als de bollengrafiek in de Controletool */ if (!Q.length){ el.innerHTML = ''; return; }
   const q = (arr, f) => { const t = arr.slice().sort((x, y) => x - y); return t[Math.max(0, Math.min(t.length - 1, Math.round(f * (t.length - 1))))]; };
   let h0 = q(Q.map(p => p.h), .02), h1 = q(Q.map(p => p.h), .98), k0 = q(Q.map(p => p.kf), .02), k1 = q(Q.map(p => p.kf), .98); const dh = (h1 - h0) * .12 || .002, dk = (k1 - k0) * .14 || 1; h0 -= dh; h1 += dh; k0 -= dk; k1 += dk;
   const W = 338, H = 190, X = h => 16 + (h - h0) / (h1 - h0) * (W - 32), Y = k => H - 16 - (k - k0) / (k1 - k0) * (H - 32); let lijn = '', s = '', rand = 0;

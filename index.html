@@ -487,7 +487,7 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
           <div class="rij"><input id="a-nieuw" type="password" placeholder="beheerderscode (min. 10 tekens)" autocomplete="new-password"><button class="knop klein prim" id="a-zet">Instellen</button></div>
           <div id="a-msg"></div></div>
         <div style="margin-top:16px"><b>Back-up</b>
-          <p class="klein" style="margin:4px 0 8px">Alle beoordelingen, opmerkingen, instellingen, weergaven, team en logboek als één bestand (gratis Supabase maakt zelf geen back-ups).</p>
+          <p class="klein" style="margin:4px 0 8px">Alles in één zip: beoordelingen, opmerkingen, instellingen, logboek, de formules, de gegevens per klant en de tools zelf (gratis Supabase maakt zelf geen back-ups). Duurt ongeveer een minuut.</p>
           <button class="knop klein" id="backup">⤓ Download back-up</button><span id="b-msg" class="klein" style="margin-left:8px"></span></div></div>
         <div class="pane verborgen" data-pane="toolsbeheer">
         <div class="tm-kop"><b>Wie kan wat</b><span class="tm-leg"><span><i class="tm-cel bew" style="width:auto;min-height:0;cursor:default">✎ aanpassen</i>openen en opslaan</span><span><i class="tm-cel lees" style="width:auto;min-height:0;cursor:default">👁 lezen</i>openen, niets opslaan</span><span><i class="tm-cel geen" style="width:auto;min-height:0;cursor:default">— geen</i>tegel zichtbaar, niet te openen</span><span><b>⇪</b> mag ook data inlezen en publiceren</span></span></div>
@@ -1668,12 +1668,35 @@ async function laadGebruik(){
     || '<tr><td colspan="3" class="m">nog niets in deze periode</td></tr>');
 }
 $('gperiode').addEventListener('change', e => { LSH.set('gperiode', e.target.value); laadGebruik(); });
+/* Volledige back-up als één zip: alle tabellen, de formules, de datapakketten per klant en de huidige tools met handleidingen */
+async function maakBackup(meld){
+  meld = meld || (() => {});
+  if (!window.JSZip) await new Promise((ok, fout) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = ok; sc.onerror = () => fout(new Error('zip-bibliotheek niet geladen')); document.head.appendChild(sc); });
+  const zip = new JSZip(), inhoud = {gemaakt: new Date().toISOString(), tabellen: {}, bestanden: [], mislukt: []};
+  const tabellen = ['team', 'klanten', 'tools', 'datasets', 'tool_keuzes', 'tool_instellingen', 'mt_keuzes', 'mt_instellingen', 'weergaven', 'logboek', 'complexen', 'vhe', 'portefeuille_totalen', 'gebruiker_voorkeur', 'mf_gezien', 'referenties'];
+  const alles = {};
+  for (const t of tabellen){ meld('tabel ' + t + '…'); let rijen = [], van = 0, fout = null;
+    for (;;){ const {data, error} = await sb.from(t).select('*').range(van, van + 999); if (error){ fout = error.message; break; } rijen = rijen.concat(data); if (data.length < 1000) break; van += 1000; }
+    if (fout){ inhoud.mislukt.push('tabel ' + t + ': ' + fout); continue; }
+    alles[t] = rijen; inhoud.tabellen[t] = rijen.length; zip.file('tabellen/' + t + '.json', JSON.stringify(rijen)); }
+  meld('formules…');
+  for (const f of ['mf_historie', 'mf_vigerend', 'mf_lab_sets', 'kern_code']){ try{ const {data, error} = await sb.rpc(f); if (error) throw error; zip.file('formule/' + f + '.json', JSON.stringify(data)); }catch(e){ inhoud.mislukt.push('formule ' + f + ': ' + (e.message || e)); } }
+  const haalBestand = async (bucket, pad) => { try{ const {data, error} = await sb.storage.from(bucket).download(pad); if (error) throw error; zip.file(bucket + '/' + pad, data); inhoud.bestanden.push(bucket + '/' + pad); }catch(e){ inhoud.mislukt.push(bucket + '/' + pad + ': ' + (e.message || e)); } };
+  const ds = (alles.datasets || []).filter(d => d.bestand); let i = 0;
+  for (const d of ds){ meld('gegevens klanten ' + (++i) + ' / ' + ds.length + '…'); await haalBestand('data', d.bestand); }
+  for (const t of (alles.tools || [])){ meld('tool ' + t.naam + '…'); if (t.app_pad) await haalBestand('apps', t.app_pad);
+    for (const h of ((t.instellingen || {}).handleidingen || [])) if (h.pad) await haalBestand('apps', h.pad); }
+  zip.file('LEES_MIJ.txt', 'Back-up Taxatietooling van ' + new Date().toLocaleString('nl-NL') + '\n\ntabellen/  alle tabellen uit de database (beoordelingen, opmerkingen, instellingen, logboek, klanten, team)\nformule/   de modelmatige formules en de rekenkern\ndata/      de ingeladen gegevens per klant en versie\napps/      de tools zoals ze nu live staan, met de handleidingen\n\n' + JSON.stringify(inhoud, null, 1));
+  meld('inpakken…');
+  const blob = await zip.generateAsync({type: 'blob', compression: 'DEFLATE', compressionOptions: {level: 6}});
+  return {blob, inhoud};
+}
 $('backup').addEventListener('click', async () => {
-  $('b-msg').textContent = 'bezig…';
-  const tabellen = ['team', 'klanten', 'tools', 'datasets', 'tool_keuzes', 'tool_instellingen', 'mt_keuzes', 'mt_instellingen', 'weergaven', 'logboek'], uit = {gemaakt: new Date().toISOString()};
-  for (const t of tabellen){ let rijen = [], van = 0; for (;;){ const {data, error} = await sb.from(t).select('*').range(van, van + 999); if (error){ $('b-msg').textContent = t + ': ' + error.message; return; } rijen = rijen.concat(data); if (data.length < 1000) break; van += 1000; } uit[t] = rijen; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(uit, null, 1)], {type: 'application/json'}));
-  a.download = `taxatietooling_backup_${new Date().toISOString().slice(0, 10)}.json`; a.click(); $('b-msg').textContent = '✓ gedownload';
+  const m = $('b-msg'); m.textContent = 'bezig…';
+  try{ const {blob, inhoud} = await maakBackup(t => { m.textContent = 'bezig: ' + t; });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `taxatietooling_backup_${new Date().toISOString().slice(0, 10)}.zip`; a.click();
+    m.textContent = '✓ gedownload (' + Math.round(blob.size / 1e6) + ' MB, ' + inhoud.bestanden.length + ' bestanden)' + (inhoud.mislukt.length ? ' · ' + inhoud.mislukt.length + ' onderdelen mislukt, zie LEES_MIJ in de zip' : '');
+  }catch(e){ m.textContent = 'Back-up mislukt: ' + (e.message || e); }
 });
 </script>
 </body>

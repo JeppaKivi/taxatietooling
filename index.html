@@ -1675,17 +1675,17 @@ async function maakBackup(meld){
   const zip = new JSZip(), inhoud = {gemaakt: new Date().toISOString(), tabellen: {}, bestanden: [], mislukt: []};
   const tabellen = ['team', 'klanten', 'tools', 'datasets', 'tool_keuzes', 'tool_instellingen', 'mt_keuzes', 'mt_instellingen', 'weergaven', 'logboek', 'complexen', 'vhe', 'portefeuille_totalen', 'gebruiker_voorkeur', 'mf_gezien', 'referenties'];
   const alles = {};
-  /* vaste volgorde per tabel (anders kunnen pagina's elkaar overlappen) en vijf pagina's tegelijk */
+  /* vaste volgorde per tabel (anders kunnen pagina's elkaar overlappen), vier pagina's tegelijk, bij een fout opnieuw proberen */
   const ORDE = {team: 'email', klanten: 'code', tools: 'code', datasets: 'id', tool_keuzes: 'tool_code,klant_code,object_key', tool_instellingen: 'tool_code,klant_code', mt_keuzes: 'klant_code,cx_key', mt_instellingen: 'klant_code',
-    weergaven: 'id', logboek: 'id', complexen: 'klant_code,complexnummer', vhe: 'klant_code,vhe_nummer,snapshot', portefeuille_totalen: 'id', gebruiker_voorkeur: 'user_id,sleutel', mf_gezien: 'user_id,klant_code', referenties: 'bron,ref_id'};
+    weergaven: 'id', logboek: 'id', complexen: 'klant_code,complexnummer', vhe: 'klant_code,vhe_nummer', portefeuille_totalen: 'id', gebruiker_voorkeur: 'user_id,sleutel', mf_gezien: 'user_id,klant_code', referenties: 'bron,ref_id'};
   for (const t of tabellen){ meld('tabel ' + t + '…'); let fout = null; const rijen = [];
     try{
-      const tel = await sb.from(t).select('*', {count: 'exact', head: true}); if (tel.error) throw tel.error;
-      const n = tel.count || 0, paginas = Math.ceil(n / 1000), deel = new Array(paginas);
-      const pagina = async p => { let q = sb.from(t).select('*'); for (const k of ORDE[t].split(',')) q = q.order(k); const {data, error} = await q.range(p * 1000, p * 1000 + 999); if (error) throw error; deel[p] = data; meld('tabel ' + t + ' ' + Math.min(n, (p + 1) * 1000).toLocaleString('nl-NL') + ' / ' + n.toLocaleString('nl-NL') + '…'); };
-      let volgende = 0; await Promise.all(Array.from({length: Math.min(5, paginas)}, async () => { while (volgende < paginas){ const p = volgende++; await pagina(p); } }));
-      for (const d of deel) for (const r of d) rijen.push(r);
-    }catch(e){ fout = e.message || String(e); }
+      const pagina = async p => { let q = sb.from(t).select('*'); for (const k of ORDE[t].split(',')) q = q.order(k);
+        for (let poging = 0; ; poging++){ const {data, error} = await q.range(p * 1000, p * 1000 + 999); if (!error) return data; if (poging >= 2) throw error; await new Promise(r => setTimeout(r, 1500)); } };
+      for (let p = 0, klaar = false; !klaar; p += 4){ const golf = await Promise.all([0, 1, 2, 3].map(i => pagina(p + i)));
+        for (const d of golf){ for (const r of d) rijen.push(r); if (d.length < 1000) klaar = true; }
+        meld('tabel ' + t + ' ' + rijen.length.toLocaleString('nl-NL') + '…'); }
+    }catch(e){ fout = e.message || JSON.stringify(e); }
     if (fout){ inhoud.mislukt.push('tabel ' + t + ': ' + fout); continue; }
     alles[t] = rijen; inhoud.tabellen[t] = rijen.length; zip.file('tabellen/' + t + '.json', JSON.stringify(rijen)); }
   meld('formules…');

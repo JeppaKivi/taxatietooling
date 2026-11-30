@@ -122,6 +122,7 @@ body.sleept-blok{user-select:none;cursor:grabbing}
 .profielknop.kan:hover{border-color:var(--hair2);background:var(--card)}
 .profielmenu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:var(--card);border:1px solid var(--hairline);border-radius:12px;box-shadow:0 12px 34px rgba(15,25,40,.2);padding:6px;min-width:280px}
 .profielmenu.open{display:block}
+.merk.kan{cursor:pointer}
 .hlmenu{min-width:330px}
 .hlmenu button{display:flex;width:100%;align-items:baseline;gap:8px;text-align:left;border:0;background:none;padding:7px 8px;border-radius:8px;cursor:pointer;color:var(--ink);font:500 13px var(--body)}
 .hlmenu button:hover{background:var(--paper-dim)}
@@ -451,7 +452,7 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
 <div id="menu" class="verborgen">
   <header class="band"><div class="binnen">
     <div class="kop">
-      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="8" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4.5"/><circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="4.5" stroke-dasharray="36 50.3" transform="rotate(-90 12 12)"/><circle cx="12" cy="12" r="8" fill="none" stroke="#F26430" stroke-width="4.5" stroke-dasharray="10 50.3" stroke-dashoffset="-37.5" transform="rotate(-90 12 12)"/></svg></div><p class="merk">Taxatietooling</p>
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="8" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4.5"/><circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="4.5" stroke-dasharray="36 50.3" transform="rotate(-90 12 12)"/><circle cx="12" cy="12" r="8" fill="none" stroke="#F26430" stroke-width="4.5" stroke-dasharray="10 50.3" stroke-dashoffset="-37.5" transform="rotate(-90 12 12)"/></svg></div><div class="profiel"><p class="merk" id="merk">Taxatietooling</p><div class="profielmenu" id="merkmenu" style="left:0;right:auto"></div></div>
       <div class="rechts">
         <div class="profiel verborgen" id="onlinewrap"><button class="knop klein" id="onlineknop" title="wie is er nu ingelogd (alleen zichtbaar voor jou)"></button><div class="profielmenu onlinemenu" id="onlinemenu"></div></div>
         <div class="profiel"><button class="profielknop" id="wie"></button><div class="profielmenu" id="profielmenu"></div></div>
@@ -1083,6 +1084,7 @@ function renderWie(){
   const e = EFF(), k = $('wie');
   k.innerHTML = `<b>${esc(IK.naam)}</b>${ALS ? ` <span class="klein">als</span> <b>${esc(e.naam)}</b>` : ''} <span class="rolpil${e.admin ? ' admin' : ''}">${e.admin ? 'beheerder' : 'taxateur'}</span>${IK.admin ? ' ▾' : ''}`;
   k.classList.toggle('kan', IK.admin); k.title = IK.admin ? 'bekijk het dashboard zoals een collega het ziet' : '';
+  $('merk').classList.toggle('kan', !!e.admin); $('merkmenu').classList.remove('open');
   const b = $('alsbalk'); b.classList.toggle('verborgen', !ALS);
   if (ALS) b.innerHTML = `<span>👁 Je bekijkt het dashboard zoals <b>${esc(e.naam)}</b> het ziet (${e.admin ? 'beheerder' : 'taxateur'}). Wat je wijzigt, staat in het logboek op jouw naam.</span><button class="knop klein" id="alsstop">terug naar mezelf</button>`;
   if ($('alsstop')) $('alsstop').onclick = () => zetAls(null);
@@ -1092,6 +1094,22 @@ $('wie').addEventListener('click', e => { if (!IK.admin) return; e.stopPropagati
   m.innerHTML = '<div class="kopje">Bekijk het dashboard als</div>' + TEAM.filter(t => t.actief).map(t => `<button data-als="${esc(t.email)}" class="${(ALS ? ALS.email : IK.email) === t.email ? 'aan' : ''}"><b>${esc(t.naam || t.email)}</b>${t.email === IK.email ? ' <span class="klein">(jij)</span>' : ''}<span class="e">${esc(t.rol)}</span></button>`).join('');
   m.querySelectorAll('[data-als]').forEach(x => x.onclick = () => zetAls(x.dataset.als)); m.classList.toggle('open'); });
 document.addEventListener('click', e => { if (!e.target.closest('.profiel')) $('profielmenu').classList.remove('open'); });
+
+/* ---------- titel: voor de beheerder een menu met eigen pagina's (datakaart). Voor ieder ander doet de titel niets;
+   de pagina zelf staat in de database en wordt alleen aan de beheerder uitgeleverd (rpc beheer_pagina). ---------- */
+$('merk').addEventListener('click', e => { if (!EFF().admin) return; e.stopPropagation(); const m = $('merkmenu');
+  m.innerHTML = '<div class="kopje">Alleen voor de beheerder</div><button id="dkopen"><b>Datakaart</b><span class="e">wat staat waar in Supabase</span></button>';
+  $('dkopen').onclick = async () => {
+    const {data, error} = await sb.rpc('beheer_pagina', {p_naam: 'datakaart'});
+    if (error || !data){ m.innerHTML = '<div class="kopje">' + esc(error ? error.message : 'De datakaart staat nog niet klaar.') + '</div>'; return; }
+    m.classList.remove('open');
+    const thema = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const w = $('toolwrap'); w.innerHTML = ''; const f = document.createElement('iframe'); f.title = 'Datakaart';
+    const u = URL.createObjectURL(new Blob([data.replace('<html ', '<html data-theme="' + thema + '" ')], {type: 'text/html'})); f.src = u; f.onload = () => setTimeout(() => URL.revokeObjectURL(u), 5000); w.appendChild(f);
+    toon('toolwrap'); document.title = 'Datakaart · Taxatietooling';
+  };
+  m.classList.toggle('open'); });
+document.addEventListener('click', e => { if (!e.target.closest('#merk') && !e.target.closest('#merkmenu')) $('merkmenu').classList.remove('open'); });
 
 /* ---------- indeling: volgorde en breedte per blok, paginabreedte (per computer) ---------- */
 const LAY_STD = {volg: ['tools', 'klanten', 'team', 'code', 'toolsbeheer', 'log'], w: {tools: 100, klanten: 100, team: 60, code: 40, toolsbeheer: 100, log: 100}, pagina: 1560};

@@ -487,7 +487,7 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
           <div class="rij"><input id="a-nieuw" type="password" placeholder="beheerderscode (min. 10 tekens)" autocomplete="new-password"><button class="knop klein prim" id="a-zet">Instellen</button></div>
           <div id="a-msg"></div></div>
         <div style="margin-top:16px"><b>Back-up</b>
-          <p class="klein" style="margin:4px 0 8px">Alles in één zip: beoordelingen, opmerkingen, instellingen, logboek, de formules, de gegevens per klant en de tools zelf (gratis Supabase maakt zelf geen back-ups). Duurt ongeveer een minuut.</p>
+          <p class="klein" style="margin:4px 0 8px">Alles in één zip: beoordelingen, opmerkingen, instellingen, logboek, de formules, de gegevens per klant en de tools zelf (gratis Supabase maakt zelf geen back-ups). Duurt een paar minuten; laat het tabblad open.</p>
           <button class="knop klein" id="backup">⤓ Download back-up</button><span id="b-msg" class="klein" style="margin-left:8px"></span></div></div>
         <div class="pane verborgen" data-pane="toolsbeheer">
         <div class="tm-kop"><b>Wie kan wat</b><span class="tm-leg"><span><i class="tm-cel bew" style="width:auto;min-height:0;cursor:default">✎ aanpassen</i>openen en opslaan</span><span><i class="tm-cel lees" style="width:auto;min-height:0;cursor:default">👁 lezen</i>openen, niets opslaan</span><span><i class="tm-cel geen" style="width:auto;min-height:0;cursor:default">— geen</i>tegel zichtbaar, niet te openen</span><span><b>⇪</b> mag ook data inlezen en publiceren</span></span></div>
@@ -1675,8 +1675,17 @@ async function maakBackup(meld){
   const zip = new JSZip(), inhoud = {gemaakt: new Date().toISOString(), tabellen: {}, bestanden: [], mislukt: []};
   const tabellen = ['team', 'klanten', 'tools', 'datasets', 'tool_keuzes', 'tool_instellingen', 'mt_keuzes', 'mt_instellingen', 'weergaven', 'logboek', 'complexen', 'vhe', 'portefeuille_totalen', 'gebruiker_voorkeur', 'mf_gezien', 'referenties'];
   const alles = {};
-  for (const t of tabellen){ meld('tabel ' + t + '…'); let rijen = [], van = 0, fout = null;
-    for (;;){ const {data, error} = await sb.from(t).select('*').range(van, van + 999); if (error){ fout = error.message; break; } rijen = rijen.concat(data); if (data.length < 1000) break; van += 1000; }
+  /* vaste volgorde per tabel (anders kunnen pagina's elkaar overlappen) en vijf pagina's tegelijk */
+  const ORDE = {team: 'email', klanten: 'code', tools: 'code', datasets: 'id', tool_keuzes: 'tool_code,klant_code,object_key', tool_instellingen: 'tool_code,klant_code', mt_keuzes: 'klant_code,cx_key', mt_instellingen: 'klant_code',
+    weergaven: 'id', logboek: 'id', complexen: 'klant_code,complexnummer', vhe: 'klant_code,vhe_nummer,snapshot', portefeuille_totalen: 'id', gebruiker_voorkeur: 'user_id,sleutel', mf_gezien: 'user_id,klant_code', referenties: 'bron,ref_id'};
+  for (const t of tabellen){ meld('tabel ' + t + '…'); let fout = null; const rijen = [];
+    try{
+      const tel = await sb.from(t).select('*', {count: 'exact', head: true}); if (tel.error) throw tel.error;
+      const n = tel.count || 0, paginas = Math.ceil(n / 1000), deel = new Array(paginas);
+      const pagina = async p => { let q = sb.from(t).select('*'); for (const k of ORDE[t].split(',')) q = q.order(k); const {data, error} = await q.range(p * 1000, p * 1000 + 999); if (error) throw error; deel[p] = data; meld('tabel ' + t + ' ' + Math.min(n, (p + 1) * 1000).toLocaleString('nl-NL') + ' / ' + n.toLocaleString('nl-NL') + '…'); };
+      let volgende = 0; await Promise.all(Array.from({length: Math.min(5, paginas)}, async () => { while (volgende < paginas){ const p = volgende++; await pagina(p); } }));
+      for (const d of deel) for (const r of d) rijen.push(r);
+    }catch(e){ fout = e.message || String(e); }
     if (fout){ inhoud.mislukt.push('tabel ' + t + ': ' + fout); continue; }
     alles[t] = rijen; inhoud.tabellen[t] = rijen.length; zip.file('tabellen/' + t + '.json', JSON.stringify(rijen)); }
   meld('formules…');

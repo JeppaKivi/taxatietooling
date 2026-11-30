@@ -1680,11 +1680,21 @@ async function maakBackup(meld){
     weergaven: 'id', logboek: 'id', complexen: 'klant_code,complexnummer', vhe: 'klant_code,vhe_nummer', portefeuille_totalen: 'id', gebruiker_voorkeur: 'user_id,sleutel', mf_gezien: 'user_id,klant_code', referenties: 'bron,ref_id'};
   for (const t of tabellen){ meld('tabel ' + t + '…'); let fout = null; const rijen = [];
     try{
+      /* grote tabellen: per waarde van de eerste sleutelkolom en dan verder vanaf de laatst gelezen rij (blijft snel, ook bij tienduizenden rijen) */
+      const KS = {vhe: ['klant_code', 'vhe_nummer'], referenties: ['bron', 'ref_id']}[t];
+      const probeer = async maak => { for (let poging = 0; ; poging++){ const {data, error} = await maak(); if (!error) return data; if (poging >= 2) throw error; await new Promise(r => setTimeout(r, 1500)); } };
+      if (KS){ const [k1, k2] = KS; let b = null;
+        for (;;){ const eerste = await probeer(() => { let q = sb.from(t).select(k1).order(k1).limit(1); if (b != null) q = q.gt(k1, b); return q; }); if (!eerste.length) break; b = eerste[0][k1];
+          let laatste = null;
+          for (;;){ const d = await probeer(() => { let q = sb.from(t).select('*').eq(k1, b).order(k2).limit(1000); if (laatste != null) q = q.gt(k2, laatste); return q; });
+            for (const r of d) rijen.push(r); meld('tabel ' + t + ' ' + rijen.length.toLocaleString('nl-NL') + '…'); if (d.length < 1000) break; laatste = d[d.length - 1][k2]; } }
+      } else {
       const pagina = async p => { let q = sb.from(t).select('*'); for (const k of ORDE[t].split(',')) q = q.order(k);
         for (let poging = 0; ; poging++){ const {data, error} = await q.range(p * 1000, p * 1000 + 999); if (!error) return data; if (poging >= 2) throw error; await new Promise(r => setTimeout(r, 1500)); } };
       for (let p = 0, klaar = false; !klaar; p += 4){ const golf = await Promise.all([0, 1, 2, 3].map(i => pagina(p + i)));
         for (const d of golf){ for (const r of d) rijen.push(r); if (d.length < 1000) klaar = true; }
         meld('tabel ' + t + ' ' + rijen.length.toLocaleString('nl-NL') + '…'); }
+      }
     }catch(e){ fout = e.message || JSON.stringify(e); }
     if (fout){ inhoud.mislukt.push('tabel ' + t + ': ' + fout); continue; }
     alles[t] = rijen; inhoud.tabellen[t] = rijen.length; zip.file('tabellen/' + t + '.json', JSON.stringify(rijen)); }

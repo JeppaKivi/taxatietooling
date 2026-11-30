@@ -1104,6 +1104,8 @@ $('merk').addEventListener('click', e => { if (!EFF().admin) return; e.stopPropa
     if (error || !data){ m.innerHTML = '<div class="kopje">' + esc(error ? error.message : 'De datakaart staat nog niet klaar.') + '</div>'; return; }
     m.classList.remove('open');
     const thema = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    /* de datakaart leest de regels met de eigen inlog van de beheerder; afgeschermde tabellen alleen via rpc beheer_tabel */
+    window.__DK = {sb, zetThema: t => { if (t !== 'dark' && t !== 'light') return; LSH.set('thema', t); zetThema(t); }, naarMenu: () => window.ttNaarMenu()};
     const w = $('toolwrap'); w.innerHTML = ''; const f = document.createElement('iframe'); f.title = 'Datakaart';
     const u = URL.createObjectURL(new Blob([data.replace('<html ', '<html data-theme="' + thema + '" ')], {type: 'text/html'})); f.src = u; f.onload = () => setTimeout(() => URL.revokeObjectURL(u), 5000); w.appendChild(f);
     toon('toolwrap'); document.title = 'Datakaart · Taxatietooling';
@@ -1378,7 +1380,7 @@ function maakApi(tool, klant, ds, bytes){
   };
   return api;
 }
-window.ttNaarMenu = async () => { $('toolwrap').innerHTML = ''; sb.removeAllChannels(); ONL = null; history.replaceState(null, '', location.pathname); document.title = 'Taxatietooling'; delete window.__TT; ONL_WAAR = null; ONL_SINDS = null; onlineStart(); await laadMenu(); toon('menu'); };
+window.ttNaarMenu = async () => { $('toolwrap').innerHTML = ''; sb.removeAllChannels(); ONL = null; history.replaceState(null, '', location.pathname); document.title = 'Taxatietooling'; delete window.__TT; delete window.__DK; ONL_WAAR = null; ONL_SINDS = null; onlineStart(); await laadMenu(); toon('menu'); };
 window.ttNaPubliceren = async () => { await laadMenu(); };
 
 /* ---------- beheer (alleen admin) ---------- */

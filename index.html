@@ -783,7 +783,7 @@ async function ctTel(d, v){
     for (const c of P.rows){ const x = Object.assign({}, c); if (c.inp && typeof c.inp === 'object') x.inp = Object.assign({}, c.inp); if (c.rk) x.rk = Object.assign({}, c.rk); delete x._inp;
       if (x.wws === undefined && P.wws.has(String(x.id))) x.wws = P.wws.get(String(x.id));
       try{ K.herreken(x, cfg, T); }catch(e){}
-      if (!(x.mf > 1)){ ntg++; continue; } const a = K.isAandacht(x, T, false); if (a && a.aan) aand++; else { goed++; if (a && a.sc && a.sc.du > 0) rand++; } }
+      const a = K.isAandacht(x, T, false); if (!a){ ntg++; continue; } if (a.aan) aand++; else { goed++; if (a.sc && a.sc.du > 0) rand++; } }   /* kern 5: studentencomplexen worden getoetst op hun eigen factormarge */
     const t = {goed, aand, ntg, rand, n: P.rows.length, versie: P.versie, mf: v.versie};
     TELC[sl] = t; try{ localStorage.setItem('tt_tel_' + sl, JSON.stringify(t)); }catch(e){} return t;
   }catch(e){ console.warn('tegeltelling', d.klant_code, e); return null; }

@@ -258,6 +258,16 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
 /* ---------- tool ---------- */
 #toolwrap{position:fixed;inset:0;background:var(--canvas)}
 #toolwrap iframe{border:0;width:100%;height:100%;display:block}
+/* groot-scherm-weergave (alleen Jesper): de tool op de maat van een groot scherm, op ware grootte; schuiven met het kaartje of Alt + scrollen */
+#toolwrap.gs{overflow:auto} #toolwrap.gs iframe{max-width:none;flex:none}
+#gskaart{position:fixed;z-index:9999;width:176px;background:rgba(14,30,54,.9);border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:7px 8px 8px;color:#fff;font:600 10.5px/1.25 var(--body);box-shadow:0 8px 28px rgba(0,0,0,.4);user-select:none;-webkit-user-select:none}
+#gskaart.h0{right:14px;bottom:14px} #gskaart.h1{left:14px;bottom:14px} #gskaart.h2{left:14px;top:14px} #gskaart.h3{right:14px;top:14px}
+#gskaart .rij{display:flex;align-items:center;gap:4px} #gskaart .rij span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gskaart .rij button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:5px;width:20px;height:18px;cursor:pointer;font:700 11px var(--body);padding:0}
+#gskaart .rij button:hover{background:rgba(255,255,255,.3)}
+#gskaart .vlak{position:relative;background:rgba(255,255,255,.13);border-radius:4px;margin-top:6px;cursor:crosshair;touch-action:none}
+#gskaart .kijk{position:absolute;border:2px solid #F26430;background:rgba(242,100,48,.25);border-radius:3px;box-sizing:border-box;pointer-events:none}
+#gsmenu .e2{display:block;font-size:11px;color:var(--ink-soft);font-weight:400} #gsmenu button.aan{background:var(--paper-dim);font-weight:700} #gsmenu .uitleg{font-size:11px;color:var(--ink-soft);padding:6px 8px 4px;line-height:1.4}
 #laden{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:var(--canvas);z-index:5}
 #laden b{font:700 18px var(--display)}
 #laden span{font-size:12.5px;color:var(--ink-soft)}
@@ -456,6 +466,7 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
       <div class="rechts">
         <div class="profiel verborgen" id="onlinewrap"><button class="knop klein" id="onlineknop" title="wie is er nu ingelogd (alleen zichtbaar voor jou)"></button><div class="profielmenu onlinemenu" id="onlinemenu"></div></div>
         <div class="profiel"><button class="profielknop" id="wie"></button><div class="profielmenu" id="profielmenu"></div></div>
+        <div class="profiel verborgen" id="gswrap"><button class="knop klein" id="gsknop" title="de tools tonen op de maat van een groot scherm, op ware grootte (alleen zichtbaar voor jou)">▭ Groot scherm</button><div class="profielmenu" id="gsmenu"></div></div>
         <button class="knop klein" id="thema" title="licht of donker">◑ Donker</button>
         <div class="profiel"><button class="knop klein" id="hlknop" title="handleidingen per tool">Handleiding ▾</button><div class="profielmenu hlmenu" id="hlmenu"></div></div>
         <button class="knop klein" id="uitlog">Uitloggen</button>
@@ -574,7 +585,7 @@ async function naInloggen(){
   const mij = TEAM.find(x => x.email === IK.email);
   if (!mij || !mij.actief){ await sb.auth.signOut(); toon('inlog'); $('inlogmsg').innerHTML = '<div class="melding fout">Dit mailadres heeft (nog) geen toegang. Vraag Jesper.</div>'; return; }
   IK.naam = mij.naam || IK.email; IK.admin = mij.rol === 'admin';
-  renderWie(); pasIndelingToe();
+  renderWie(); pasIndelingToe(); gsStart();
   await Promise.all([laadMenu(), laadKern()]); logGebruik(); onlineStart();
   const h = decodeURIComponent(location.hash.slice(1)).split('/');
   if (h[0] && h[1]){ const tool = TOOLS.find(x => x.code === h[0]); if (tool) return openTool(tool, h[1]); }
@@ -1097,6 +1108,62 @@ $('wie').addEventListener('click', e => { if (!IK.admin) return; e.stopPropagati
   m.querySelectorAll('[data-als]').forEach(x => x.onclick = () => zetAls(x.dataset.als)); m.classList.toggle('open'); });
 document.addEventListener('click', e => { if (!e.target.closest('.profiel')) $('profielmenu').classList.remove('open'); });
 
+/* ---------- groot-scherm-weergave: alleen voor Jesper. De tool krijgt de maat van een groot scherm en staat op ware grootte;
+   op een kleiner scherm schuif je met het kaartje in de hoek of met Alt + scrollen. De keuze staat alleen in deze browser.
+   Van iedere gebruiker wordt bij het inloggen de venstermaat bewaard (gebruiker_voorkeur 'scherm'), zodat Jesper kan zien hoe collega's het zien. ---------- */
+const GS_WIE = 'jesper@jesperkivits.com', GS_VAST = [{w: 1920, h: 970, n: 'Full-HD-scherm'}, {w: 2560, h: 1300, n: 'Groot scherm (QHD)'}];
+const gsMag = () => IK.email === GS_WIE;
+const gsLees = () => Object.assign({aan: false, w: 0, h: 0, n: '', hoek: 0, eigen: null}, LSH.get('grootscherm', {}) || {});
+const gsBewaar = g => LSH.set('grootscherm', g);
+function gsPas(){ const w = $('toolwrap'), f = w.querySelector('iframe'), g = gsLees();
+  const aan = gsMag() && g.aan && g.w > 0 && g.h > 0 && !!f && (g.w > innerWidth + 8 || g.h > innerHeight + 8);
+  w.classList.toggle('gs', aan); if (f){ f.style.width = aan ? Math.max(g.w, innerWidth) + 'px' : ''; f.style.height = aan ? Math.max(g.h, innerHeight) + 'px' : ''; }
+  if (!aan){ w.scrollLeft = 0; w.scrollTop = 0; }
+  gsKaart(aan ? g : null); }
+function gsKaart(g){ let k = $('gskaart'); if (!g){ if (k) k.remove(); return; }
+  const w = $('toolwrap'), W = Math.max(g.w, innerWidth), H = Math.max(g.h, innerHeight), B = 160, Hk = Math.round(B * H / W);
+  if (!k){ k = document.createElement('div'); k.id = 'gskaart'; document.body.appendChild(k);
+    k.innerHTML = '<div class="rij"><span></span><button data-a="hoek" title="kaartje naar een andere hoek">⤢</button><button data-a="uit" title="terug naar het gewone scherm">✕</button></div><div class="vlak"><div class="kijk"></div></div>';
+    k.querySelector('[data-a="hoek"]').onclick = () => { const x = gsLees(); x.hoek = ((x.hoek || 0) + 1) % 4; gsBewaar(x); gsPas(); };
+    k.querySelector('[data-a="uit"]').onclick = () => { const x = gsLees(); x.aan = false; gsBewaar(x); gsPas(); gsKnop(); };
+    const v = k.querySelector('.vlak'); let sleep = false;
+    const naar = e => { const r = v.getBoundingClientRect(), x = gsLees(), W2 = Math.max(x.w, innerWidth), H2 = Math.max(x.h, innerHeight);
+      w.scrollTo((e.clientX - r.left) / r.width * W2 - w.clientWidth / 2, (e.clientY - r.top) / r.height * H2 - w.clientHeight / 2); };
+    v.addEventListener('pointerdown', e => { sleep = true; v.setPointerCapture(e.pointerId); naar(e); });
+    v.addEventListener('pointermove', e => { if (sleep) naar(e); });
+    v.addEventListener('pointerup', () => { sleep = false; }); v.addEventListener('pointercancel', () => { sleep = false; });
+    w.addEventListener('scroll', gsKijk, {passive: true}); }
+  k.className = 'h' + ((g.hoek || 0) % 4); k.querySelector('.rij span').textContent = g.w + ' × ' + g.h + ' · 100%';
+  const v = k.querySelector('.vlak'); v.style.width = B + 'px'; v.style.height = Hk + 'px'; gsKijk(); }
+function gsKijk(){ const k = $('gskaart'); if (!k) return; const w = $('toolwrap'), g = gsLees(), W = Math.max(g.w, innerWidth), H = Math.max(g.h, innerHeight), v = k.querySelector('.vlak'), q = k.querySelector('.kijk'), B = v.clientWidth, Hk = v.clientHeight;
+  q.style.left = (w.scrollLeft / W * B) + 'px'; q.style.top = (w.scrollTop / H * Hk) + 'px'; q.style.width = Math.min(B, w.clientWidth / W * B) + 'px'; q.style.height = Math.min(Hk, w.clientHeight / H * Hk) + 'px'; }
+/* Alt + scrollen boven de tool schuift het grote scherm (de tool zelf scrolt dan niet) */
+function gsFrame(f){ try{ if (!gsMag()) return; f.contentWindow.addEventListener('wheel', e => { if (!e.altKey || !$('toolwrap').classList.contains('gs')) return; e.preventDefault(); e.stopPropagation(); $('toolwrap').scrollBy(e.deltaX, e.deltaY); }, {passive: false, capture: true}); }catch(e){} }
+function gsKnop(){ const g = gsLees(); $('gsknop').textContent = g.aan && g.w ? '▭ Groot scherm · aan' : '▭ Groot scherm'; }
+function gsStart(){
+  /* venstermaat van deze gebruiker bewaren (niet als de groot-scherm-weergave zelf de maat bepaalt: dit is het echte venster) */
+  try{ const m = {w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height, op: new Date().toISOString()}, o = voorkeur('scherm', null);
+    if (!ALS && (!o || o.w !== m.w || o.h !== m.h)) zetVoorkeur('scherm', m); }catch(e){}
+  $('gswrap').classList.toggle('verborgen', !gsMag()); if (!gsMag()) return; gsKnop(); }
+$('gsknop').addEventListener('click', async e => { if (!gsMag()) return; e.stopPropagation(); const m = $('gsmenu');
+  const teken = async () => { const g = gsLees(); let coll = [];
+    try{ const {data} = await sb.rpc('beheer_tabel', {p_naam: 'gebruiker_voorkeur'}); coll = (data || []).filter(r => r.sleutel === 'scherm' && r.waarde && r.waarde.w > 0 && (r.email || '').toLowerCase() !== IK.email).map(r => { const t = TEAM.find(x => x.email === (r.email || '').toLowerCase()); return {w: r.waarde.w, h: r.waarde.h, n: 'Zoals ' + (t && t.naam || r.email)}; }); }catch(e2){}
+    const keuzes = [].concat(g.eigen ? [{w: g.eigen.w, h: g.eigen.h, n: 'Mijn grote scherm'}] : [], coll, GS_VAST);
+    const gek = (x) => g.aan && g.w === x.w && g.h === x.h && g.n === x.n;
+    m.innerHTML = '<div class="kopje">Groot-scherm-weergave · alleen voor jou</div>'
+      + `<button data-gs="uit" class="${g.aan ? '' : 'aan'}"><span><b>Uit</b><span class="e2">de tools vullen dit scherm (${innerWidth} × ${innerHeight})</span></span></button>`
+      + keuzes.map((x, i) => `<button data-gs="${i}" class="${gek(x) ? 'aan' : ''}"><span><b>${esc(x.n)}</b><span class="e2">${x.w} × ${x.h}${x.w <= innerWidth + 8 && x.h <= innerHeight + 8 ? ' · past op dit scherm' : ''}</span></span></button>`).join('')
+      + `<div class="kopje">Vastleggen</div><button data-gs="onthoud"><span><b>Dit scherm onthouden als mijn grote scherm</b><span class="e2">nu ${innerWidth} × ${innerHeight}${g.eigen ? ' · bewaard: ' + g.eigen.w + ' × ' + g.eigen.h : ''}</span></span></button>`
+      + '<div class="uitleg">De tool staat op ware grootte en schaalt niet mee. Schuiven: sleep in het kaartje in de hoek, of houd Alt ingedrukt en scroll.</div>';
+    m.querySelectorAll('[data-gs]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const x = gsLees(), a = b.dataset.gs;
+      if (a === 'uit') x.aan = false;
+      else if (a === 'onthoud'){ x.eigen = {w: innerWidth, h: innerHeight}; zetVoorkeur('scherm_groot', x.eigen); }
+      else { const kz = keuzes[+a]; x.aan = true; x.w = kz.w; x.h = kz.h; x.n = kz.n; }
+      gsBewaar(x); gsKnop(); gsPas(); teken(); }); };
+  const open = !m.classList.contains('open'); if (open) await teken(); m.classList.toggle('open', open); });
+document.addEventListener('click', e => { if (!e.target.closest('#gswrap')) $('gsmenu').classList.remove('open'); });
+window.addEventListener('resize', () => { if ($('toolwrap').querySelector('iframe')) gsPas(); });
+
 /* ---------- titel: voor de beheerder een menu met eigen pagina's (datakaart). Voor ieder ander doet de titel niets;
    de pagina zelf staat in de database en wordt alleen aan de beheerder uitgeleverd (rpc beheer_pagina). ---------- */
 $('merk').addEventListener('click', e => { if (!EFF().admin) return; e.stopPropagation(); const m = $('merkmenu');
@@ -1109,8 +1176,8 @@ $('merk').addEventListener('click', e => { if (!EFF().admin) return; e.stopPropa
     /* de datakaart leest de regels met de eigen inlog van de beheerder; afgeschermde tabellen alleen via rpc beheer_tabel */
     window.__DK = {sb, zetThema: t => { if (t !== 'dark' && t !== 'light') return; LSH.set('thema', t); zetThema(t); }, naarMenu: () => window.ttNaarMenu()};
     const w = $('toolwrap'); w.innerHTML = ''; const f = document.createElement('iframe'); f.title = 'Datakaart';
-    const u = URL.createObjectURL(new Blob([data.replace('<html ', '<html data-theme="' + thema + '" ')], {type: 'text/html'})); f.src = u; f.onload = () => setTimeout(() => URL.revokeObjectURL(u), 5000); w.appendChild(f);
-    toon('toolwrap'); document.title = 'Datakaart · Taxatietooling';
+    const u = URL.createObjectURL(new Blob([data.replace('<html ', '<html data-theme="' + thema + '" ')], {type: 'text/html'})); f.src = u; f.onload = () => { setTimeout(() => URL.revokeObjectURL(u), 5000); gsFrame(f); }; w.appendChild(f);
+    toon('toolwrap'); document.title = 'Datakaart · Taxatietooling'; gsPas();
   };
   m.classList.toggle('open'); });
 document.addEventListener('click', e => { if (!e.target.closest('#merk') && !e.target.closest('#merkmenu')) $('merkmenu').classList.remove('open'); });
@@ -1257,8 +1324,8 @@ async function openTool(tool, klantCode, startView = null){
       voorlaad: vl || undefined, wijzigingen: tool.wijzigingen || [], thema: document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), alsNaam: ALS ? EFF().naam : null};
     location.hash = encodeURIComponent(tool.code) + '/' + encodeURIComponent(klantCode);
     if (!ALS) logGebruik(tool.code, klantCode);
-    const w = $('toolwrap'); w.innerHTML = ''; const f = document.createElement('iframe'); f.title = tool.naam; f.allow = 'fullscreen'; const u = URL.createObjectURL(new Blob([html], {type: 'text/html'})); f.src = u; f.onload = () => setTimeout(() => URL.revokeObjectURL(u), 5000); w.appendChild(f);
-    toon('toolwrap'); document.title = `${klant.naam} · ${tool.naam}`;
+    const w = $('toolwrap'); w.innerHTML = ''; const f = document.createElement('iframe'); f.title = tool.naam; f.allow = 'fullscreen'; const u = URL.createObjectURL(new Blob([html], {type: 'text/html'})); f.src = u; f.onload = () => { setTimeout(() => URL.revokeObjectURL(u), 5000); gsFrame(f); }; w.appendChild(f);
+    toon('toolwrap'); document.title = `${klant.naam} · ${tool.naam}`; gsPas();
   }catch(e){ alert(e.message || e); history.replaceState(null, '', location.pathname); toon('menu'); }
 }
 /* ---------- platformkit: TTP.api voor elke tool (zie projectnotitie platform-koppeling) ---------- */
@@ -1382,7 +1449,7 @@ function maakApi(tool, klant, ds, bytes){
   };
   return api;
 }
-window.ttNaarMenu = async () => { $('toolwrap').innerHTML = ''; sb.removeAllChannels(); ONL = null; history.replaceState(null, '', location.pathname); document.title = 'Taxatietooling'; delete window.__TT; delete window.__DK; ONL_WAAR = null; ONL_SINDS = null; onlineStart(); await laadMenu(); toon('menu'); };
+window.ttNaarMenu = async () => { $('toolwrap').innerHTML = ''; gsPas(); sb.removeAllChannels(); ONL = null; history.replaceState(null, '', location.pathname); document.title = 'Taxatietooling'; delete window.__TT; delete window.__DK; ONL_WAAR = null; ONL_SINDS = null; onlineStart(); await laadMenu(); toon('menu'); };
 window.ttNaPubliceren = async () => { await laadMenu(); };
 
 /* ---------- beheer (alleen admin) ---------- */

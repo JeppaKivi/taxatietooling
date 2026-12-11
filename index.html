@@ -784,9 +784,12 @@ async function ctPakket(d){ if (PKC[d.id]) return PKC[d.id];
     if (ci >= 0 && wi >= 0) for (const r of ib.rijen){ const id = String(r[ci] == null ? '' : r[ci]).trim(), w = typeof r[wi] === 'number' ? r[wi] : parseFloat(String(r[wi] == null ? '' : r[wi]).replace(',', '.')); if (id && isFinite(w)) wws.set(id, w); } } }catch(e){}
   return PKC[d.id] = {rows: nw ? nw.complexen : (pk.complexen || []), versie: nw ? (nw.vn || nw.op) : ((pk.meta && (pk.meta.versie || pk.meta.datum)) || ''), wws};
 }
+/* rand = net buiten de marge van een zichtbare toets (KF of leegwaarderatio). De 2 punten voor alleen 'KF markthuur buiten de marge'
+   blijven in de score staan, maar kleuren een complex niet oranje (Controletool 2.63) */
+const scRand = sc => { if (!sc) return 0; let p = sc.du || 0; for (const q of (sc.det || [])) if (/markthuur/i.test(String(q[0]))) p -= (q[1] || 0); return Math.max(0, p); };
 async function ctTel(d, v){
   const K = window.TTKERN; if (!K || !v || !v.cfg || !window.DecompressionStream) return null;
-  const tc = TICFG[d.klant_code] && TICFG[d.klant_code].toetsCfg, sl = d.id + '|' + v.versie + '|' + K.KERN_VERSIE + '|r|' + hashTxt(JSON.stringify(v.cfg) + JSON.stringify(tc || null));
+  const tc = TICFG[d.klant_code] && TICFG[d.klant_code].toetsCfg, sl = d.id + '|' + v.versie + '|' + K.KERN_VERSIE + '|r2|' + hashTxt(JSON.stringify(v.cfg) + JSON.stringify(tc || null));
   if (TELC[sl]) return TELC[sl];
   try{ const c = JSON.parse(localStorage.getItem('tt_tel_' + sl) || 'null'); if (c) return TELC[sl] = c; }catch(e){}
   try{
@@ -794,7 +797,7 @@ async function ctTel(d, v){
     for (const c of P.rows){ const x = Object.assign({}, c); if (c.inp && typeof c.inp === 'object') x.inp = Object.assign({}, c.inp); if (c.rk) x.rk = Object.assign({}, c.rk); delete x._inp;
       if (x.wws === undefined && P.wws.has(String(x.id))) x.wws = P.wws.get(String(x.id));
       try{ K.herreken(x, cfg, T); }catch(e){}
-      const a = K.isAandacht(x, T, false); if (!a){ ntg++; continue; } if (a.aan) aand++; else { goed++; if (a.sc && a.sc.du > 0) rand++; } }   /* kern 5: studentencomplexen worden getoetst op hun eigen factormarge */
+      const a = K.isAandacht(x, T, false); if (!a){ ntg++; continue; } if (a.aan) aand++; else { goed++; if (scRand(a.sc) > 0) rand++; } }   /* kern 5: studentencomplexen worden getoetst op hun eigen factormarge */
     const t = {goed, aand, ntg, rand, n: P.rows.length, versie: P.versie, mf: v.versie};
     TELC[sl] = t; try{ localStorage.setItem('tt_tel_' + sl, JSON.stringify(t)); }catch(e){} return t;
   }catch(e){ console.warn('tegeltelling', d.klant_code, e); return null; }
@@ -809,7 +812,7 @@ async function ctPunten(d, v){
   for (const c of P.rows){ const x = Object.assign({}, c); if (c.inp && typeof c.inp === 'object') x.inp = Object.assign({}, c.inp); if (c.rk) x.rk = Object.assign({}, c.rk); if (c.o2) x.o2 = Object.assign({}, c.o2); delete x._inp;
     if (x.wws === undefined && P.wws.has(String(x.id))) x.wws = P.wws.get(String(x.id));
     try{ K.herreken(x, cfg, T); }catch(e){} if (!(x.mf > 1)) continue; const a = K.isAandacht(x, T, false);
-    uit.push({h: (planonD ? ((x.inp && x.inp.hlw) || x.hlw || null) : null) || (x.ch > 0 && x.lw_vhe > 0 ? x.ch * 12 / x.lw_vhe : null) || (x.inp && x.inp.hlw) || x.hlw || null, bg: /student|flexwon|extramur|onzelfst|onzst/.test(((x.naam || '') + ' ' + (x.subtype || '') + ' ' + (x.type || '')).toLowerCase()), kf: x.kf, kft: (x.o2 && x.o2.kfthi) || x.kf, mf: x.mf, vhe: +x.vhe || 0, aan: !!(a && a.aan), net: !!(a && !a.aan && a.sc && a.sc.du > 0)}); }
+    uit.push({h: (planonD ? ((x.inp && x.inp.hlw) || x.hlw || null) : null) || (x.ch > 0 && x.lw_vhe > 0 ? x.ch * 12 / x.lw_vhe : null) || (x.inp && x.inp.hlw) || x.hlw || null, bg: /student|flexwon|extramur|onzelfst|onzst/.test(((x.naam || '') + ' ' + (x.subtype || '') + ' ' + (x.type || '')).toLowerCase()), kf: x.kf, kft: (x.o2 && x.o2.kfthi) || x.kf, mf: x.mf, vhe: +x.vhe || 0, aan: !!(a && a.aan), net: !!(a && !a.aan && scRand(a.sc) > 0)}); }
   return PKP[sl] = {punten: uit, band: (T.kfBand > 0 ? T.kfBand : 7.5) / 100, cfg}; }
 function ctGrafiek(el, D, soort){
   if (!el || !D || !D.punten.length){ if (el) el.innerHTML = ''; return; } const K = window.TTKERN, P = D.punten, c = (x, y, r, k) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" style="fill:${k === 2 ? 'var(--bad)' : k === 1 ? '#E08A1E' : 'var(--ok)'}"${k === 2 ? ' stroke="#fff" stroke-width=".8"' : k === 1 ? ' fill-opacity=".9"' : ' fill-opacity=".6"'}/>`, kl = p => p.aan ? 2 : p.net ? 1 : 0;

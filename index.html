@@ -1178,7 +1178,7 @@ $('merk').addEventListener('click', e => { if (!EFF().admin) return; e.stopPropa
     m.classList.remove('open');
     const thema = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     /* de datakaart leest de regels met de eigen inlog van de beheerder; afgeschermde tabellen alleen via rpc beheer_tabel */
-    window.__DK = {sb, zetThema: t => { if (t !== 'dark' && t !== 'light') return; LSH.set('thema', t); zetThema(t); }, naarMenu: () => window.ttNaarMenu()};
+    window.__DK = {sb, pakRijen: ttPakRijen, zetThema: t => { if (t !== 'dark' && t !== 'light') return; LSH.set('thema', t); zetThema(t); }, naarMenu: () => window.ttNaarMenu()};
     const w = $('toolwrap'); w.innerHTML = ''; const f = document.createElement('iframe'); f.title = 'Datakaart';
     const u = URL.createObjectURL(new Blob([data.replace('<html ', '<html data-theme="' + thema + '" ')], {type: 'text/html'})); f.src = u; f.onload = () => { setTimeout(() => URL.revokeObjectURL(u), 5000); gsFrame(f); }; w.appendChild(f);
     toon('toolwrap'); document.title = 'Datakaart · Taxatietooling'; gsPas();
@@ -1306,6 +1306,36 @@ function voorlaad(tool, klant){
   }catch(e){ res(null); } });
   return Promise.race([lees, new Promise(res => setTimeout(() => res(null), 4000))]);
 }
+/* ---------- basisdatabase: losse velden uit een datapakket per eenheid, complex, transactie, buurt of wijk ---------- */
+function ttPakRijen(tool, J){
+  const kaalCx = s => String(s == null ? '' : s).split(' - ')[0].split('.')[0].trim();
+  const kaalBog = s => String(s == null ? '' : s).trim().split(/\s+/)[0].replace(/-+$/, '');   /* 100049 - naam, BOG-900.1- naam, 20065 naam, 760 */
+  const los = o => { const d = {}; for (const k in o){ const v = o[k]; if (v != null && typeof v !== 'object' && v !== '') d[k] = v; } return d; };
+  const uit = [];
+  if (tool === 'controle_marktwaarde'){
+    for (const c of J.complexen || []) uit.push({n: 'complex', s: kaalCx(c.id), cx: kaalCx(c.id), d: los(c)});
+    const vk = J.invBron && J.invBron.vhek;
+    if (vk && vk.rijen && vk.kop){ const iv = vk.kop.indexOf('vhenummer'), ic = vk.kop.indexOf('complexnummer');
+      if (iv >= 0) for (const r of vk.rijen){ const d = {}; vk.kop.forEach((k, i) => { if (r[i] != null && r[i] !== '') d[k] = r[i]; }); uit.push({n: 'eenheid', s: String(r[iv]), cx: ic >= 0 ? kaalCx(r[ic]) : null, d}); } }
+  } else if (tool === 'bog_mog_zog'){
+    for (const o of J.O || []) uit.push({n: 'eenheid', s: String(o.vhe), cx: kaalBog(o.cx), d: los(o)});
+    for (const k in J.CXI || {}) uit.push({n: 'complex', s: kaalBog(k), cx: kaalBog(k), d: Object.assign({complex: k}, los(J.CXI[k]))});
+  } else if (tool === 'disconteringsvoet'){
+    for (const r of J.rijen || []) if (r.cnr != null) uit.push({n: 'complex', s: kaalCx(r.cnr), cx: kaalCx(r.cnr), d: los(r)});
+  } else if (tool === 'grondwaarde'){
+    const E = {}; for (const e of J.eenheden || []) E[e.id] = e;
+    for (const r of J.refs || []) if (r.id != null) uit.push({n: 'transactie', s: String(r.id), cx: null, d: Object.assign(los(r), los(E[r.id] || {}))});
+    for (const b of J.buurten || []) if (b.buurtcode) uit.push({n: 'buurt', s: String(b.buurtcode), cx: null, d: los(b)});
+    for (const w of J.wijken || []) if (w.wijkcode) uit.push({n: 'wijk', s: String(w.wijkcode), cx: null, d: los(w)});
+  }
+  const m = new Map(); for (const x of uit) if (x.s) m.set(x.n + '|' + x.s, x); return [...m.values()];   /* dubbele sleutels: de laatste telt */
+}
+async function basisDoor(tool, klant, datasetId, J){
+  try { const rijen = ttPakRijen(tool, J); if (!rijen.length) return false;
+    for (let i = 0; i < rijen.length; i += 2000){ const r = await sb.rpc('beheer_basis_laad', {p_klant: klant, p_tool: tool, p_dataset: datasetId, p_wis: i === 0, p_rows: rijen.slice(i, i + 2000)}); if (r.error) return false; }
+    return true;
+  } catch (e){ return false; }
+}
 async function openTool(tool, klantCode, startView = null){
   if (tool && tool.code === 'controle_marktwaarde' && klantCode){ const va = mfVoor(klantCode); if (va && !ALS) mfZetGezien(klantCode, va.versie); }
   const klant = KLANTEN_ALLE.find(k => k.code === klantCode); if (!klant){ toon('menu'); return; }
@@ -1401,7 +1431,10 @@ function maakApi(tool, klant, ds, bytes){
       const pad = `${K}/${T}/${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`;
       const up = await sb.storage.from('data').upload(pad, blob, {contentType: type}); if (up.error) fout(up.error);
       const {data, error} = await sb.from('datasets').insert({klant_code: K, tool_code: T, snapshot: String(opt.snapshot || new Date().toISOString().slice(0, 10)), bestand: pad, bytes: blob.size, meta: opt.meta || {}}).select().single();
-      if (error) fout(error); await laadMenu(); return data; },
+      if (error) fout(error);
+      /* basisdatabase (supertabel per BAG-nummer): het pakket meteen doorzetten; op de achtergrond, en een fout hier raakt het publiceren niet */
+      if (!(inhoud instanceof Blob)) basisDoor(T, K, data.id, inhoud);
+      await laadMenu(); return data; },
     /* beheerder: meta van het geopende datapakket aanvullen (bv. tellingen voor de klanttegel) */
     async zetMeta(extra){
       if (!EFF().admin || !ds || !ds.id) return null;

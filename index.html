@@ -397,7 +397,7 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
 .tegel.kts.bogt.cbogt .tegelactie{top:19px;right:20px}
 .cbogt .cb-bg{fill:var(--paper-dim,#F0F3F6)}
 .cbogt .cb-p{stroke:var(--ink);stroke-width:.5;fill-opacity:.9}
-.cbogt .cb-pl{font:600 11px var(--body);fill:var(--ink-soft);letter-spacing:.2px;paint-order:stroke;stroke:var(--paper-dim,#F0F3F6);stroke-width:3px;stroke-linejoin:round}
+.cbogt .cb-pl{font:700 11.5px var(--body);fill:var(--ink);letter-spacing:.1px;paint-order:stroke;stroke:var(--paper-dim,#F0F3F6);stroke-width:3px;stroke-linejoin:round}
 .cbogt{--tk0:#8A93A8}
 .mgbog{--tk1:#0D2B45;--tk2:#1E5A6E;--tk3:#6BA7A0;--tk4:#C9B28C;--tk5:#8FB6D0}
 :root[data-theme="dark"] .mgbog{--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6}
@@ -1017,42 +1017,26 @@ function bogTegel(k, d, kz, tool, ADM){
 }
 /* Controletool BOG: klanttegel met een kaartje van het bezit (punten uit meta.tel.pt = [lon, lat, type-index, oordeel 0 ok / 1 net buiten / 2 aandacht, bolmaat 0..1]) */
 function cbogKaart(t){
-  /* impressie van het bezit, geen plattegrond: per plaats een 'kern' op ongeveer de goede plek, wegen ertussen en een handvol bollen
-     (de grootste complexen, typekleur; rood omlijnd als er in die plaats aandachtscomplexen zijn). Niet elk complex staat erop. */
+  /* warmteraster (keuze Jesper 16-12, schets W2): vierkante vakjes in zeegroen, donkerder waar meer complexen liggen; plaatsnaam + aantal eronder */
   const P = (t.pt || []).filter(p => p && isFinite(p[0]) && isFinite(p[1])); if (!P.length) return '';
-  const W = 320, H = 150, PL = (t.pl || []).slice(0, 3).filter(p => isFinite(p[1]) && isFinite(p[2]));
-  const G = (PL.length ? PL : [['', P[0][0], P[0][1]]]).map(p => ({nm: p[0], lon: p[1], lat: p[2], pts: []}));
-  P.forEach(p => { let b = G[0], bd = Infinity; G.forEach(g => { const d = (g.lon - p[0]) ** 2 * .39 + (g.lat - p[1]) ** 2; if (d < bd){ bd = d; b = g; } }); b.pts.push(p); });
-  const gr = G.filter(g => g.pts.length), mxn = Math.max(...gr.map(g => g.pts.length));
-  let zaad = 0; for (const ch of gr.map(g => g.nm).join('|')) zaad = (zaad * 31 + ch.charCodeAt(0)) >>> 0;
-  const rnd = () => { zaad = (zaad * 1664525 + 1013904223) >>> 0; return zaad / 4294967296; };
-  // plek: echte onderlinge ligging als vertrekpunt, daarna uit elkaar geschoven en passend gemaakt
-  const xs = gr.map(g => g.lon * .62), ys = gr.map(g => -g.lat), sx = Math.max(.02, Math.max(...xs) - Math.min(...xs)), sy = Math.max(.02, Math.max(...ys) - Math.min(...ys)), sc = Math.min(215 / sx, 30 / sy);
-  gr.forEach((g, i) => { g.x = (xs[i] - Math.min(...xs)) * sc; g.y = (ys[i] - Math.min(...ys)) * sc; g.R = 19 + 17 * Math.sqrt(g.pts.length / mxn); });
-  for (let it = 0; it < 60; it++) for (let i = 0; i < gr.length; i++) for (let j = i + 1; j < gr.length; j++){ const a = gr[i], b = gr[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01; const min = a.R + b.R + 16; if (d < min){ if (d < 1){ dx = 1; dy = .3; d = 1.04; } const f = (min - d) / 2 / d; a.x -= dx * f * 1.2; a.y -= dy * f * .3; b.x += dx * f * 1.2; b.y += dy * f * .3; } }
-  const x0 = Math.min(...gr.map(g => g.x - g.R)), x1 = Math.max(...gr.map(g => g.x + g.R)), y0 = Math.min(...gr.map(g => g.y - g.R)), y1 = Math.max(...gr.map(g => g.y + g.R + 15));
-  const f = Math.min(1.5, (W - 30) / (x1 - x0), (H - 16) / (y1 - y0)); gr.forEach(g => { g.x = W / 2 + (g.x - (x0 + x1) / 2) * f; g.y = H / 2 + (g.y - (y0 + y1) / 2) * f; g.R *= f; });
-  const vlek = g => { const n = 9, q = []; for (let i = 0; i < n; i++){ const a = i / n * 6.2832, r = g.R * (.84 + rnd() * .34); q.push([g.x + r * Math.cos(a) * 1.12, g.y + r * Math.sin(a) * .88]); }
-    let d = ''; for (let i = 0; i < n; i++){ const p0 = q[(i + n - 1) % n], p1 = q[i], p2 = q[(i + 1) % n], p3 = q[(i + 2) % n]; if (!i) d = `M${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`; d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; } return d + 'Z'; };
-  const bocht = (ax, ay, bx, by, k) => { const mx = (ax + bx) / 2 - (by - ay) * k, my = (ay + by) / 2 + (bx - ax) * k; return `M${ax.toFixed(1)} ${ay.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`; };
-  const vol = gr.slice().sort((a, b) => a.x - b.x), wegen = [];
-  for (let i = 1; i < vol.length; i++){ let b = vol[0], bd = Infinity; for (let j = 0; j < i; j++){ const d = Math.hypot(vol[i].x - vol[j].x, vol[i].y - vol[j].y); if (d < bd){ bd = d; b = vol[j]; } } wegen.push(bocht(b.x, b.y, vol[i].x, vol[i].y, .12)); }
-  const L = vol[0], Rr = vol[vol.length - 1], gz = gr.slice().sort((a, b) => b.R - a.R)[0];
-  wegen.push(bocht(-8, L.y + 14 + rnd() * 14, L.x, L.y, -.1), bocht(Rr.x, Rr.y, W + 8, Rr.y - 10 - rnd() * 16, .1), bocht(gz.x, gz.y, gz.x + 22 - rnd() * 44, -8, .08), bocht(gz.x, gz.y, gz.x - 26 + rnd() * 52, H + 8, -.08));
-  let bol = ''; const lab = [];
-  gr.forEach(g => { const k = Math.max(3, Math.min(7, Math.round(g.pts.length / 5))), op = g.pts.slice().sort((a, b) => (b[4] || 0) - (a[4] || 0)), tel = {}; g.pts.forEach(p => tel[p[2]] = (tel[p[2]] || 0) + 1);
-    // eerst de grootste van elk type (meest voorkomende type eerst), daarna aanvullen naar verhouding: zo zie je de mix van de plaats
-    const top = Object.keys(tel).sort((a, b) => tel[b] - tel[a]).map(ty => op.find(p => String(p[2]) === ty)).slice(0, k);
-    for (const p of op){ if (top.length >= Math.min(k, g.pts.length)) break; if (top.includes(p)) continue; const ty = p[2], heb = top.filter(q => q[2] === ty).length; if (heb < Math.ceil(tel[ty] / g.pts.length * k)) top.push(p); }
-    for (const p of op){ if (top.length >= Math.min(k, g.pts.length)) break; if (!top.includes(p)) top.push(p); }
-    top.sort((a, b) => (b[4] || 0) - (a[4] || 0));
-    if (!top.some(p => p[3] === 2) && g.pts.some(p => p[3] === 2)) top[top.length - 1] = g.pts.find(p => p[3] === 2);
-    const a0 = rnd() * 6.28;
-    top.forEach((p, i) => { const d = i ? g.R * (.42 + rnd() * .2) : g.R * .08, a = a0 + i * 6.2832 / Math.max(1, top.length - 1), r = Math.max(4, g.R * (i ? .14 + .05 * rnd() : .22)), x = g.x + d * Math.cos(a) * 1.1, y = g.y + d * Math.sin(a) * .85;
-      bol += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="var(${(BOG_TYP[p[2]] || [])[2] || '--tk0'})" class="cb-p"/>` + (p[3] === 2 ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r + 2.6).toFixed(1)}" fill="none" stroke="var(--bad)" stroke-width="1.7"/>` : ''); });
-    if (g.nm) lab.push(`<text x="${g.x.toFixed(1)}" y="${Math.min(H - 5, g.y + g.R * .88 + 13).toFixed(1)}" text-anchor="middle" class="cb-pl">${esc(g.nm)}</text>`); });
-  return `<svg class="cb-krt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" rx="9" class="cb-bg"/>`
-    + wegen.map((d, i) => `<path d="${d}" class="cb-weg" stroke-width="${i < vol.length - 1 ? 5 : 3.2}"/>`).join('') + gr.map(g => `<path d="${vlek(g)}" class="cb-kern"/>`).join('') + bol + lab.join('') + '</svg>';
+  const W = 320, H = 150, S = 20, PL = (t.pl || []).slice(0, 3).filter(p => isFinite(p[1]) && isFinite(p[2]));
+  const lat0 = P.reduce((a, p) => a + p[1], 0) / P.length, kx = Math.cos(lat0 * Math.PI / 180);
+  // uitsnede op de plaatsen (uitschieters ver weg tellen niet mee voor de schaal), ruim binnen het vlak zodat elke plaats een vlek wordt
+  const anker = PL.length > 1 ? PL.map(p => [p[1], p[2]]) : P.map(p => [p[0], p[1]]);
+  const ax = anker.map(a => a[0] * kx), ay = anker.map(a => a[1]), x0 = Math.min(...ax), x1 = Math.max(...ax), y0 = Math.min(...ay), y1 = Math.max(...ay);
+  const sc = Math.min((W - 150) / Math.max(x1 - x0, .01), (H - 72) / Math.max(y1 - y0, .01));
+  const X = lon => W / 2 + (lon * kx - (x0 + x1) / 2) * sc, Y = lat => H / 2 - 7 - (lat - (y0 + y1) / 2) * sc;
+  const Q = P.map(p => [Math.max(8, Math.min(W - 8, X(p[0]))), Math.max(8, Math.min(H - 8, Y(p[1])))]);
+  const cel = []; let mx = 0;
+  for (let y = 5; y < H - 5; y += S) for (let x = 0; x < W; x += S){ const cx = x + S / 2, cy = y + S / 2; let v = 0; for (const q of Q) v += Math.exp(-((cx - q[0]) ** 2 / 1500 + (cy - q[1]) ** 2 / 900)); cel.push([x, y, v]); if (v > mx) mx = v; }
+  const meng = (a, b, f) => 'rgb(' + a.map((c, i) => Math.round(c + (b[i] - c) * f)).join(',') + ')';
+  const vak = cel.map(([x, y, v], i) => { const f = Math.min(1, Math.pow(v / mx, .75) + (((i * 7919) % 13) / 13 - .5) * .07);
+    return `<rect x="${x + 1.5}" y="${y + 1.5}" width="${S - 3}" height="${S - 3}" rx="3" fill="${meng([107, 167, 160], [30, 90, 110], Math.max(0, (f - .5) * 2))}" fill-opacity="${Math.max(.1, Math.min(1, .1 + f * 1.8)).toFixed(2)}"/>`; }).join('');
+  // plaatsnamen onder hun vlek; liggen de plaatsen te dicht bij elkaar, dan als één regel onderaan (van west naar oost)
+  const lx = PL.map(p => Math.max(38, Math.min(W - 38, X(p[1])))), krap = lx.some((a, i) => lx.some((b, j) => j > i && Math.abs(a - b) < 84));
+  const lab = krap ? `<text x="${W / 2}" y="${H - 9}" text-anchor="middle" class="cb-pl">${PL.slice().sort((a, b) => a[1] - b[1]).map(p => esc(p[0]) + ' · ' + nl(p[3])).join('\u2003')}</text>`
+    : PL.map(([nm, lon, lat, n], i) => `<text x="${lx[i].toFixed(1)}" y="${Math.min(H - 9, Y(lat) + 52).toFixed(1)}" text-anchor="middle" class="cb-pl">${esc(nm)} · ${nl(n)}</text>`).join('');
+  return `<svg class="cb-krt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" rx="9" class="cb-bg"/>${vak}${lab}</svg>`;
 }
 function cbogTegel(k, d, kz, tool, ADM){
   const m = (d && d.meta) || {}, t = m.tel || null;

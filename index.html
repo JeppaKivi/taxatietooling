@@ -386,6 +386,9 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
 .tegel.kts.bogt{position:relative;overflow:hidden;gap:0;padding-bottom:0;--sk:#FFFFFF;--tk1:#0D2B45;--tk2:#1E5A6E;--tk3:#6BA7A0;--tk4:#C9B28C;--tk5:#8FB6D0}
 :root[data-theme="dark"] .tegel.kts.bogt{--sk:#0E2E50;--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .tegel.kts.bogt{--sk:#0E2E50;--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6} }
+.mgbog{--tk1:#0D2B45;--tk2:#1E5A6E;--tk3:#6BA7A0;--tk4:#C9B28C;--tk5:#8FB6D0}
+:root[data-theme="dark"] .mgbog{--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .mgbog{--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6} }
 .bogt .bg-kop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%}
 .tegel.kts.bogt .bg-kop .t{margin:0;padding:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bogt .bg-dat{display:flex;align-items:center;gap:6px;font:600 11px var(--body);color:var(--ink-soft);white-space:nowrap}
@@ -736,6 +739,9 @@ function miniGrafiek(code){
     return svg(vorm(d2, '#B9692A', 'dvgu') + vorm(d1, '#2E5C8A', 'dvgd') + `<line x1="${X(lo) - 4}" x2="${X(hi) + 4}" y1="60.5" y2="60.5" stroke="var(--hair2)"/>`
       + [[DE, '#2E5C8A'], [UP, '#B9692A']].map(([h, k]) => `<circle cx="${X(gem(h)).toFixed(1)}" cy="60.5" r="3.2" fill="${k}" stroke="var(--card)" stroke-width="1.5"/>`).join(''));
   }
+  /* Controletool BOG: margebalken per vastgoedtype (typekleuren = Markthuur BOG MOG ZOG), streep = taxatie; zwart binnen marge, oranje net buiten, rood ver buiten. Vorm vast, geen cijfers. */
+  if (code === 'controle_bog') return svg('<g class="mgbog">' + [['--tk1', 76, 52, 106, 'var(--ink)'], ['--tk2', 60, 62, 142, 'var(--warn)'], ['--tk3', 90, 50, 116, 'var(--ink)'], ['--tk4', 70, 46, 46, 'var(--bad)'], ['--tk5', 54, 58, 84, 'var(--ink)']].map(([k, x, w, m, mk], i) => { const y = 6 + i * 12.6;
+    return `<rect x="16" y="${y}" width="8" height="8" rx="2" fill="var(${k})"/><rect x="32" y="${y + 1}" width="152" height="6" rx="3" fill="var(--hairline)"/><rect x="${x}" y="${y + 1}" width="${w}" height="6" rx="3" fill="var(--ok)" fill-opacity=".5"/><rect x="${m}" y="${y - 2}" width="2.6" height="12" rx="1.3" fill="${mk}"/>`; }).join('') + '</g>');
   if (code === 'markthuur_wonen') return svg([38,46,30,52,44,58,40,49,35,55,47,60].map((h, i) => `<rect x="${14 + i * 15}" y="${64 - h}" width="9" height="${h}" rx="2" fill="#2A8C82" fill-opacity="${(.35 + i * .04).toFixed(2)}"/>`).join('') + '<path d="M14 30 L190 22" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="5 3"/>');
   if (code === 'bollengrafiek') return svg('<path d="M8 8 C40 40 90 52 192 60" fill="none" stroke="#2456A6" stroke-width="1.6" stroke-dasharray="6 4"/>'
     + [[20,16,6],[36,26,9],[54,33,5],[70,39,11],[92,44,7],[110,49,8],[130,51,5],[150,54,10],[172,57,6],[84,33,4],[140,44,4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#2456A6" fill-opacity=".28" stroke="#2456A6" stroke-opacity=".5"/>`).join(''));

@@ -1040,7 +1040,12 @@ function cbogKaart(t){
   const L = vol[0], Rr = vol[vol.length - 1], gz = gr.slice().sort((a, b) => b.R - a.R)[0];
   wegen.push(bocht(-8, L.y + 14 + rnd() * 14, L.x, L.y, -.1), bocht(Rr.x, Rr.y, W + 8, Rr.y - 10 - rnd() * 16, .1), bocht(gz.x, gz.y, gz.x + 22 - rnd() * 44, -8, .08), bocht(gz.x, gz.y, gz.x - 26 + rnd() * 52, H + 8, -.08));
   let bol = ''; const lab = [];
-  gr.forEach(g => { const k = Math.max(3, Math.min(7, Math.round(g.pts.length / 5))), top = g.pts.slice().sort((a, b) => (b[4] || 0) - (a[4] || 0)).slice(0, Math.min(k, g.pts.length));
+  gr.forEach(g => { const k = Math.max(3, Math.min(7, Math.round(g.pts.length / 5))), op = g.pts.slice().sort((a, b) => (b[4] || 0) - (a[4] || 0)), tel = {}; g.pts.forEach(p => tel[p[2]] = (tel[p[2]] || 0) + 1);
+    // eerst de grootste van elk type (meest voorkomende type eerst), daarna aanvullen naar verhouding: zo zie je de mix van de plaats
+    const top = Object.keys(tel).sort((a, b) => tel[b] - tel[a]).map(ty => op.find(p => String(p[2]) === ty)).slice(0, k);
+    for (const p of op){ if (top.length >= Math.min(k, g.pts.length)) break; if (top.includes(p)) continue; const ty = p[2], heb = top.filter(q => q[2] === ty).length; if (heb < Math.ceil(tel[ty] / g.pts.length * k)) top.push(p); }
+    for (const p of op){ if (top.length >= Math.min(k, g.pts.length)) break; if (!top.includes(p)) top.push(p); }
+    top.sort((a, b) => (b[4] || 0) - (a[4] || 0));
     if (!top.some(p => p[3] === 2) && g.pts.some(p => p[3] === 2)) top[top.length - 1] = g.pts.find(p => p[3] === 2);
     const a0 = rnd() * 6.28;
     top.forEach((p, i) => { const d = i ? g.R * (.42 + rnd() * .2) : g.R * .08, a = a0 + i * 6.2832 / Math.max(1, top.length - 1), r = Math.max(4, g.R * (i ? .14 + .05 * rnd() : .22)), x = g.x + d * Math.cos(a) * 1.1, y = g.y + d * Math.sin(a) * .85;

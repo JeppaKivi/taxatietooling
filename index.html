@@ -386,10 +386,17 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
 .tegel.kts.bogt{position:relative;overflow:hidden;gap:0;padding-bottom:0;--sk:#FFFFFF;--tk1:#0D2B45;--tk2:#1E5A6E;--tk3:#6BA7A0;--tk4:#C9B28C;--tk5:#8FB6D0}
 :root[data-theme="dark"] .tegel.kts.bogt{--sk:#0E2E50;--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .tegel.kts.bogt{--sk:#0E2E50;--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6} }
-.cbogt .cb-krt{display:block;width:100%;height:auto;margin:10px 0 12px}
+.cbogt .cb-krt{display:block;width:100%;height:auto;margin:12px 0 16px}
+.cbogt .cb-weg{fill:none;stroke:var(--sk,#fff);stroke-linecap:round;stroke-linejoin:round}
+#klanten:has(.cbogt){grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.tegel.kts.bogt.cbogt{padding:20px 20px 0}
+.tegel.kts.bogt.cbogt .bg-kop .t{font-size:20px;letter-spacing:-.3px}
+.tegel.kts.bogt.cbogt .bg-sub{font-size:14px}
+.cbogt .bg-strook{height:30px;margin:auto -20px 0;width:calc(100% + 40px);font-size:12px}
+.tegel.kts.bogt.cbogt .tegelactie{top:19px;right:20px}
 .cbogt .cb-bg{fill:var(--paper-dim,#F0F3F6)}
 .cbogt .cb-p{stroke:var(--ink);stroke-width:.5;fill-opacity:.9}
-.cbogt .cb-pl{font:700 10px var(--body);fill:var(--ink);paint-order:stroke;stroke:var(--paper-dim,#F0F3F6);stroke-width:3px;stroke-linejoin:round}
+.cbogt .cb-pl{font:700 11.5px var(--body);fill:var(--ink);paint-order:stroke;stroke:var(--paper-dim,#F0F3F6);stroke-width:3px;stroke-linejoin:round}
 .cbogt{--tk0:#8A93A8}
 .mgbog{--tk1:#0D2B45;--tk2:#1E5A6E;--tk3:#6BA7A0;--tk4:#C9B28C;--tk5:#8FB6D0}
 :root[data-theme="dark"] .mgbog{--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6}
@@ -1009,18 +1016,23 @@ function bogTegel(k, d, kz, tool, ADM){
 }
 /* Controletool BOG: klanttegel met een kaartje van het bezit (punten uit meta.tel.pt = [lon, lat, type-index, oordeel 0 ok / 1 net buiten / 2 aandacht, bolmaat 0..1]) */
 function cbogKaart(t){
+  /* schematisch: per plaats een groepje bollen (grootste in het midden), plaatsen van west naar oost naast elkaar; geen echte ligging */
   const P = (t.pt || []).filter(p => p && isFinite(p[0]) && isFinite(p[1])); if (!P.length) return '';
-  const W = 200, H = 92, pad = 12, lat0 = P.reduce((a, p) => a + p[1], 0) / P.length, kx = Math.cos(lat0 * Math.PI / 180);
-  const xs = P.map(p => p[0] * kx), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, .004), (H - 2 * pad) / Math.max(y1 - y0, .004));
-  const X = lon => W / 2 + (lon * kx - (x0 + x1) / 2) * sc, Y = lat => H / 2 - (lat - (y0 + y1) / 2) * sc;
-  const pts = P.map(p => ({x: X(p[0]), y: Y(p[1]), k: 'var(' + ((BOG_TYP[p[2]] || [])[2] || '--tk0') + ')', o: p[3], r: 2.2 + 3.6 * Math.sqrt(p[4] || 0)})).sort((a, b) => b.r - a.r);
-  const gezet = [], lab = (t.pl || []).slice(0, 3).map(([nm, lon, lat]) => { const x = Math.max(4, Math.min(W - 4, X(lon))), cy = Y(lat), y = cy > 30 ? Math.max(10, cy - 17) : Math.min(H - 4, cy + 24);
-    if (gezet.some(g => Math.abs(g[0] - x) < 52 && Math.abs(g[1] - y) < 12)) return ''; gezet.push([x, y]);
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${x < 34 ? 'start' : x > W - 34 ? 'end' : 'middle'}" class="cb-pl">${esc(nm)}</text>`; }).join('');
-  return `<svg class="cb-krt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" rx="7" class="cb-bg"/>`
-    + pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.k}" class="cb-p"/>`).join('')
-    + pts.filter(p => p.o === 2).map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(p.r + 2).toFixed(1)}" fill="none" stroke="var(--bad)" stroke-width="1.3"/>`).join('') + lab + '</svg>';
+  const W = 320, H = 150, pad = 14, PL = (t.pl || []).slice(0, 3).filter(p => isFinite(p[1]) && isFinite(p[2]));
+  const G = (PL.length ? PL : [['', P[0][0], P[0][1]]]).map(p => ({nm: p[0], lon: p[1], lat: p[2], pts: []}));
+  P.forEach(p => { let b = G[0], bd = Infinity; G.forEach(g => { const d = (g.lon - p[0]) ** 2 * .39 + (g.lat - p[1]) ** 2; if (d < bd){ bd = d; b = g; } }); b.pts.push(p); });
+  const gr = G.filter(g => g.pts.length).sort((a, b) => a.lon - b.lon), som = gr.reduce((a, g) => a + Math.sqrt(g.pts.length), 0);
+  let x = pad; const bol = [], weg = [], lab = [];
+  gr.forEach((g, gi) => { const br = Math.sqrt(g.pts.length) / som * (W - 2 * pad), R = Math.max(14, Math.min(H / 2 - 24, br / 2 - 5)), cx = x + br / 2, cy = H / 2 + 9 + (gr.length > 1 ? (gi % 2 ? 7 : -5) : 0); x += br;
+    const n = g.pts.length, c = R / Math.sqrt(n + .5);
+    g.pts.slice().sort((a, b) => (b[4] || 0) - (a[4] || 0)).forEach((p, i) => { const a = i * 2.39996 + gi, d = c * Math.sqrt(i + .35), r = Math.max(2.6, Math.min(9, c * (.42 + .5 * Math.sqrt(p[4] || 0))));
+      bol.push({x: cx + d * Math.cos(a), y: cy + d * Math.sin(a) * .86, r, k: 'var(' + ((BOG_TYP[p[2]] || [])[2] || '--tk0') + ')', o: p[3]}); });
+    weg.push([cx, cy, R]); if (g.nm) lab.push(`<text x="${cx.toFixed(1)}" y="${Math.max(13, cy - R * .86 - 9).toFixed(1)}" text-anchor="middle" class="cb-pl">${esc(g.nm)}</text>`); });
+  const lijn = 'M-6 ' + (weg[0][1] + 16).toFixed(1) + ' ' + weg.map(([cx, cy]) => `L${cx.toFixed(1)} ${(cy + 4).toFixed(1)}`).join(' ') + ` L${W + 6} ${(weg[weg.length - 1][1] - 14).toFixed(1)}`;
+  const dwars = weg.map(([cx, cy, R], i) => `M${(cx - 10 - i * 3).toFixed(1)} -6 L${(cx + 2).toFixed(1)} ${(cy + 4).toFixed(1)} L${(cx - 6 + i * 5).toFixed(1)} ${H + 6}`).join(' ');
+  return `<svg class="cb-krt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" rx="9" class="cb-bg"/><path d="${lijn}" class="cb-weg" stroke-width="6"/><path d="${dwars}" class="cb-weg" stroke-width="4.5"/>`
+    + bol.sort((a, b) => b.r - a.r).map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.k}" class="cb-p"/>`).join('')
+    + bol.filter(p => p.o === 2).map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(p.r + 2.4).toFixed(1)}" fill="none" stroke="var(--bad)" stroke-width="1.7"/>`).join('') + lab.join('') + '</svg>';
 }
 function cbogTegel(k, d, kz, tool, ADM){
   const m = (d && d.meta) || {}, t = m.tel || null;

@@ -1039,7 +1039,8 @@ function cbogKaart(t){
     : PL.map(([nm, lon, lat, n], i) => `<text x="${lx[i].toFixed(1)}" y="${Math.min(H - 9, Y(lat) + 52).toFixed(1)}" text-anchor="middle" class="cb-pl">${esc(nm)} · ${nl(n)}</text>`).join('');
   return `<svg class="cb-krt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" rx="9" class="cb-bg"/>${vak}${lab}</svg>`;
 }
-const cbogWeergave = () => { try { return localStorage.getItem('tt_cbogweergave') === 'vlak' ? 'vlak' : 'kaart'; } catch(e){ return 'kaart'; } };
+/* standaard de vlakverdeling (besluit Jesper 16-12); 'kaart' alleen als iemand die zelf kiest */
+const cbogWeergave = () => { try { return localStorage.getItem('tt_cbogweergave') === 'kaart' ? 'kaart' : 'vlak'; } catch(e){ return 'vlak'; } };
 /* vlakverdeling naar m² per vastgoedtype (zoals een 'stockmap'): grootste type links, de rest in een kolom rechts om en om gesplitst.
    Elk type dat voorkomt krijgt minstens CB_MIN van het vlak, zodat het altijd leesbaar blijft (ook als één type 99% is); de cijfers zelf blijven de echte. */
 const CB_MIN = .13;

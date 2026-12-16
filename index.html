@@ -388,8 +388,8 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .tegel.kts.bogt{--sk:#0E2E50;--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6} }
 .cbogt .cb-krt{display:block;width:100%;height:auto;margin:10px 0 12px}
 .cbogt .cb-bg{fill:var(--paper-dim,#F0F3F6)}
-.cbogt .cb-p{stroke:var(--ink);stroke-width:.6}
-.cbogt .cb-pl{font:600 10.5px var(--body);fill:var(--ink-soft)}
+.cbogt .cb-p{stroke:var(--ink);stroke-width:.5;fill-opacity:.9}
+.cbogt .cb-pl{font:700 10px var(--body);fill:var(--ink);paint-order:stroke;stroke:var(--paper-dim,#F0F3F6);stroke-width:3px;stroke-linejoin:round}
 .cbogt{--tk0:#8A93A8}
 .mgbog{--tk1:#0D2B45;--tk2:#1E5A6E;--tk3:#6BA7A0;--tk4:#C9B28C;--tk5:#8FB6D0}
 :root[data-theme="dark"] .mgbog{--tk1:#5B87AE;--tk2:#3A8FA6;--tk3:#6BA7A0;--tk4:#DCC8AA;--tk5:#B7D4E6}
@@ -694,11 +694,15 @@ const TS_STIJL = {
   markthuur_wonen:      {cat: 'Wonen · markthuur', al: '#3E8C81', ad: '#6CC2B5', s: '#DCEFEC', ll: '#2D6E65', ld: '#8FD3C8', c: '#2D6E65'},
   parameterlab:         {cat: 'Methodiek · lab', al: '#F26430', ad: '#FF8A5B', s: '#DCE6F5', ll: '#2456A6', ld: '#9CC1F2', c: '#1D4F86'},
   bollengrafiek:        {cat: 'Markt · referenties', al: '#F26430', ad: '#FF8A5B', s: '#DDE2F5', ll: '#4F63B5', ld: '#B9C3F2', c: '#43518F'},
+  controle_bog:         {cat: 'Niet-wonen · toetsen', al: '#C8463C', ad: '#F28B7F', s: '#F6DCD9', ll: '#9A3128', ld: '#F2A39B', c: '#9A3128'},
   bog_mog_zog:          {cat: 'Niet-wonen · markthuur', al: '#E08A2E', ad: '#F29A3E', s: '#FBE6CF', ll: '#B5620F', ld: '#F6C38A', c: '#8A4D10'},
   disconteringsvoet:    {cat: 'Methodiek · rendement', al: '#B5652A', ad: '#F0A56E', s: '#F4E1D2', ll: '#A85A22', ld: '#F0B98C', c: '#8A4A1C'},
   grondwaarde:          {cat: 'Markt · grond', al: '#F26430', ad: '#FF8A5B', s: '#DCEBE3', ll: '#2F7A56', ld: '#9AD8B8', c: '#245E43'},
   _: {cat: 'Tool', al: '#2E5C8A', ad: '#6FA7DD', s: '#E4ECF6', ll: '#2E5C8A', ld: '#9CC1F2', c: '#1D4F86'}
 };
+/* Controletool BOG: margebalken per vastgoedtype (typekleuren bk1–bk5), streep = taxatie: binnen marge in inkt, buiten marge in de accentkleur */
+TS_ILL.controle_bog = [[1, 96, 70, 138, 0], [2, 76, 84, 186, 1], [3, 116, 66, 150, 0], [4, 88, 62, 58, 1], [5, 68, 78, 108, 0]].map(([n, x, w, m, uit], i) => { const y = 7 + i * 16.4;
+  return `<rect x="10" y="${y}" width="11" height="11" rx="2.5" class="bk${n}"/><rect x="32" y="${y + 2}" width="222" height="7" rx="3.5" fill="var(--tx)" fill-opacity=".45"/><rect x="${x}" y="${y + 2}" width="${w}" height="7" rx="3.5" fill="#3B9C5F" fill-opacity=".62"/><rect x="${m}" y="${y - 2}" width="3.4" height="15" rx="1.7" fill="var(${uit ? '--ta' : '--ti'})"/>`; }).join('');
 /* één tooltegel in stijl C. o: {cls, attr, ver, pil, open, badges, compact, binnenkort} */
 function tsTegel(code, naam, o){
   const s = TS_STIJL[code] || TS_STIJL._, ill = TS_ILL[code] || '<rect x="60" y="14" width="144" height="64" rx="8" fill="none" stroke="var(--tx)" stroke-dasharray="4 3"/>';
@@ -1006,15 +1010,17 @@ function bogTegel(k, d, kz, tool, ADM){
 /* Controletool BOG: klanttegel met een kaartje van het bezit (punten uit meta.tel.pt = [lon, lat, type-index, oordeel 0 ok / 1 net buiten / 2 aandacht, bolmaat 0..1]) */
 function cbogKaart(t){
   const P = (t.pt || []).filter(p => p && isFinite(p[0]) && isFinite(p[1])); if (!P.length) return '';
-  const W = 280, H = 96, pad = 13, lat0 = P.reduce((a, p) => a + p[1], 0) / P.length, kx = Math.cos(lat0 * Math.PI / 180);
+  const W = 200, H = 92, pad = 12, lat0 = P.reduce((a, p) => a + p[1], 0) / P.length, kx = Math.cos(lat0 * Math.PI / 180);
   const xs = P.map(p => p[0] * kx), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, .004), (H - 2 * pad) / Math.max(y1 - y0, .004));
   const X = lon => W / 2 + (lon * kx - (x0 + x1) / 2) * sc, Y = lat => H / 2 - (lat - (y0 + y1) / 2) * sc;
-  const pts = P.map(p => ({x: X(p[0]), y: Y(p[1]), k: 'var(' + ((BOG_TYP[p[2]] || [])[2] || '--tk0') + ')', o: p[3], r: 3 + 4.5 * Math.sqrt(p[4] || 0)})).sort((a, b) => b.r - a.r);
-  const lab = (t.pl || []).slice(0, 3).map(([nm, lon, lat]) => { const x = Math.max(4, Math.min(W - 4, X(lon))), y = Y(lat) < H / 2 ? 12 : H - 5; return `<text x="${x.toFixed(1)}" y="${y}" text-anchor="${x < 40 ? 'start' : x > W - 40 ? 'end' : 'middle'}" class="cb-pl">${esc(nm)}</text>`; }).join('');
-  return `<svg class="cb-krt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" rx="7" class="cb-bg"/>${lab}`
+  const pts = P.map(p => ({x: X(p[0]), y: Y(p[1]), k: 'var(' + ((BOG_TYP[p[2]] || [])[2] || '--tk0') + ')', o: p[3], r: 2.2 + 3.6 * Math.sqrt(p[4] || 0)})).sort((a, b) => b.r - a.r);
+  const gezet = [], lab = (t.pl || []).slice(0, 3).map(([nm, lon, lat]) => { const x = Math.max(4, Math.min(W - 4, X(lon))), cy = Y(lat), y = cy > 30 ? Math.max(10, cy - 17) : Math.min(H - 4, cy + 24);
+    if (gezet.some(g => Math.abs(g[0] - x) < 52 && Math.abs(g[1] - y) < 12)) return ''; gezet.push([x, y]);
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${x < 34 ? 'start' : x > W - 34 ? 'end' : 'middle'}" class="cb-pl">${esc(nm)}</text>`; }).join('');
+  return `<svg class="cb-krt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" rx="7" class="cb-bg"/>`
     + pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.k}" class="cb-p"/>`).join('')
-    + pts.filter(p => p.o === 2).map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(p.r + 2.6).toFixed(1)}" fill="none" stroke="var(--bad)" stroke-width="1.6"/>`).join('') + '</svg>';
+    + pts.filter(p => p.o === 2).map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(p.r + 2).toFixed(1)}" fill="none" stroke="var(--bad)" stroke-width="1.3"/>`).join('') + lab + '</svg>';
 }
 function cbogTegel(k, d, kz, tool, ADM){
   const m = (d && d.meta) || {}, t = m.tel || null;

@@ -60,10 +60,13 @@ async function open(v){
     const [k, p] = await Promise.all([sb.storage.from('klant').download(v.kijker), sb.storage.from('klant').download(v.bestand)]);
     if (k.error || p.error) throw new Error('niet beschikbaar');
     const html = await k.data.text();
-    const json = await new Response(p.data.stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    window.__KLANTPAK = JSON.parse(json);
+    const pak = JSON.parse(await new Response(p.data.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    /* de tool leest zijn gegevens uit window.parent.__TT; in de klantstand is dat alleen het vrijgegeven pakket, zonder rekenkern en zonder verbinding met het platform */
+    window.__TT = Object.assign({}, pak, {klantStand: true, api: null, kern: null, sb: null, thema: 'light'});
+    window.__KLANTPAK = pak;
     const f = $('frame'), u = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
     $('bericht').style.display = 'none'; f.style.display = 'block'; f.src = u; f.onload = () => setTimeout(() => URL.revokeObjectURL(u), 5000);
+    document.title = 'Taxatiecontrole' + (pak.klantNaam ? ' ' + pak.klantNaam : '');
   }catch(e){ bericht('De gegevens kunnen nu niet worden geladen. Probeer het later opnieuw of neem contact op met uw taxateur.'); }
 }
 async function start(){
@@ -93,7 +96,7 @@ $('form').addEventListener('submit', async e => {
   }catch(err){ const d = document.createElement('div'); d.className = 'fout'; d.textContent = err.message; m.appendChild(d); }
   k.disabled = false;
 });
-$('uit').addEventListener('click', async () => { await sb.auth.signOut(); window.__KLANTPAK = null; $('frame').src = 'about:blank'; toon(false); });
+$('uit').addEventListener('click', async () => { await sb.auth.signOut(); window.__KLANTPAK = null; window.__TT = null; $('frame').src = 'about:blank'; toon(false); });
 start();
 </script>
 </body>

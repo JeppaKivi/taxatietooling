@@ -73,13 +73,11 @@ async function start(){
   const s = (await sb.auth.getSession()).data.session;
   if (!s){ toon(false); return; }
   toon(true); $('wie').textContent = s.user.email;
-  const r = await sb.from('klant_vrijgave').select('tool_code, bestand, kijker, versie, op').eq('actief', true).order('op', {ascending: false});
-  const gezien = new Set(); VRIJ = (r.data || []).filter(v => { if (gezien.has(v.tool_code)) return false; gezien.add(v.tool_code); return true; });
-  const acc = await sb.from('klantaccounts').select('klant_code').limit(1);
-  if (!acc.data || !acc.data.length){ bericht('Dit account heeft geen toegang tot de klantomgeving.'); return; }
+  const r = await sb.from('klant_vrijgave').select('klant_code, tool_code, bestand, kijker, versie, op').eq('actief', true).order('op', {ascending: false});
+  const gezien = new Set(); VRIJ = (r.data || []).filter(v => { const k = v.klant_code + '|' + v.tool_code; if (gezien.has(k)) return false; gezien.add(k); return true; });
   if (!VRIJ.length){ bericht('Er is nog niets voor u vrijgegeven.'); return; }
-  const kies = $('kies');
-  if (VRIJ.length > 1){ kies.style.display = ''; kies.innerHTML = VRIJ.map((v, i) => '<option value="' + i + '">' + (TOOLNAAM[v.tool_code] || v.tool_code) + '</option>').join(''); kies.onchange = () => open(VRIJ[+kies.value]); }
+  const kies = $('kies'), meer = new Set(VRIJ.map(v => v.klant_code)).size > 1;
+  if (VRIJ.length > 1){ kies.style.display = ''; kies.innerHTML = VRIJ.map((v, i) => '<option value="' + i + '">' + (meer ? v.klant_code + ' \u00b7 ' : '') + (TOOLNAAM[v.tool_code] || v.tool_code) + '</option>').join(''); kies.onchange = () => open(VRIJ[+kies.value]); }
   open(VRIJ[0]);
 }
 $('form').addEventListener('submit', async e => {

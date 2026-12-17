@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Taxatiecontrole</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#154473">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
+<style>
+  html, body{margin:0;height:100%;font-family:Inter,-apple-system,"Segoe UI",Arial,sans-serif;color:#16233A;background:#EEF2F7}
+  #inlog{min-height:100%;display:flex;align-items:center;justify-content:center;background:#154473;padding:24px;box-sizing:border-box}
+  .kaart{background:#fff;border-radius:16px;padding:30px 30px 26px;width:min(380px,100%);box-shadow:0 18px 50px rgba(0,0,0,.3)}
+  .kaart h1{margin:0 0 4px;font-size:21px;letter-spacing:-.01em}
+  .kaart p{margin:0 0 18px;font-size:13px;color:#56657C;line-height:1.5}
+  label{display:block;font-size:12px;font-weight:600;margin:12px 0 5px}
+  input{width:100%;box-sizing:border-box;border:1px solid #C9D2DF;border-radius:9px;padding:10px 12px;font:inherit;font-size:14px}
+  input:focus{outline:2px solid #2B5C8A;outline-offset:1px}
+  button.prim{margin-top:18px;width:100%;background:#154473;color:#fff;border:none;border-radius:999px;padding:11px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  button.prim:disabled{opacity:.6;cursor:default}
+  .fout{margin-top:12px;background:#FBE9E7;color:#8F2620;border-radius:9px;padding:9px 12px;font-size:12.5px}
+  #werk{display:none;height:100%;flex-direction:column}
+  #strook{flex:0 0 auto;display:flex;align-items:center;gap:12px;background:#0F3358;color:#fff;font-size:11.5px;padding:4px 14px}
+  #strook .r{flex:1}
+  #strook button{font:inherit;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:2px 10px;cursor:pointer}
+  #strook select{font:inherit;border-radius:6px;border:none;padding:2px 6px}
+  #frame{flex:1;border:none;background:#fff;width:100%}
+  #bericht{flex:1;display:none;align-items:center;justify-content:center;color:#56657C;font-size:14px;text-align:center;padding:30px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="inlog">
+  <form class="kaart" id="form" autocomplete="on">
+    <h1>Taxatiecontrole</h1>
+    <p>Log in met het mailadres en de toegangscode die u van uw taxateur heeft gekregen.</p>
+    <label for="email">Mailadres</label><input id="email" type="email" autocomplete="username" required>
+    <label for="code">Toegangscode</label><input id="code" type="password" autocomplete="current-password" required>
+    <button class="prim" id="knop" type="submit">Inloggen</button>
+    <div id="msg"></div>
+  </form>
+</div>
+<div id="werk">
+  <div id="strook"><span id="wie"></span><select id="kies" style="display:none" aria-label="Onderdeel"></select><span class="r"></span><button id="uit">Uitloggen</button></div>
+  <iframe id="frame" title="Taxatiecontrole"></iframe>
+  <div id="bericht"></div>
+</div>
+<script>
+/* Klantingang van Taxatietooling. Alleen-lezen: toont wat de taxateur voor deze klant heeft vrijgegeven. */
+const SB_URL = 'https://fgjytwujyrrnwlwxjvzd.supabase.co';
+const SB_KEY = 'sb_publishable_o0lEYAB79EibvczOZtPJ4Q_ljC58vPe';   /* publieke sleutel: toegang wordt bepaald door inloggen en de rechten in de database */
+const sb = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'tt-klant-sessie'}});
+const $ = id => document.getElementById(id);
+const TOOLNAAM = {controle_marktwaarde: 'Taxatiecontrole wonen'};
+let VRIJ = [];
+function toon(werk){ $('inlog').style.display = werk ? 'none' : 'flex'; $('werk').style.display = werk ? 'flex' : 'none'; }
+function bericht(t){ $('frame').style.display = 'none'; const b = $('bericht'); b.style.display = 'flex'; b.textContent = t; }
+async function open(v){
+  try{
+    const [k, p] = await Promise.all([sb.storage.from('klant').download(v.kijker), sb.storage.from('klant').download(v.bestand)]);
+    if (k.error || p.error) throw new Error('niet beschikbaar');
+    const html = await k.data.text();
+    const json = await new Response(p.data.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    window.__KLANTPAK = JSON.parse(json);
+    const f = $('frame'), u = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
+    $('bericht').style.display = 'none'; f.style.display = 'block'; f.src = u; f.onload = () => setTimeout(() => URL.revokeObjectURL(u), 5000);
+  }catch(e){ bericht('De gegevens kunnen nu niet worden geladen. Probeer het later opnieuw of neem contact op met uw taxateur.'); }
+}
+async function start(){
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s){ toon(false); return; }
+  toon(true); $('wie').textContent = s.user.email;
+  const r = await sb.from('klant_vrijgave').select('tool_code, bestand, kijker, versie, op').eq('actief', true).order('op', {ascending: false});
+  const gezien = new Set(); VRIJ = (r.data || []).filter(v => { if (gezien.has(v.tool_code)) return false; gezien.add(v.tool_code); return true; });
+  const acc = await sb.from('klantaccounts').select('klant_code').limit(1);
+  if (!acc.data || !acc.data.length){ bericht('Dit account heeft geen toegang tot de klantomgeving.'); return; }
+  if (!VRIJ.length){ bericht('Er is nog niets voor u vrijgegeven.'); return; }
+  const kies = $('kies');
+  if (VRIJ.length > 1){ kies.style.display = ''; kies.innerHTML = VRIJ.map((v, i) => '<option value="' + i + '">' + (TOOLNAAM[v.tool_code] || v.tool_code) + '</option>').join(''); kies.onchange = () => open(VRIJ[+kies.value]); }
+  open(VRIJ[0]);
+}
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('email').value.trim().toLowerCase(), code = $('code').value, m = $('msg'), k = $('knop');
+  k.disabled = true; m.innerHTML = '';
+  try{
+    const r = await fetch(SB_URL + '/functions/v1/toegang', {method: 'POST', headers: {'Content-Type': 'application/json', apikey: SB_KEY}, body: JSON.stringify({actie: 'inloggen', email, code})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 401 ? 'Mailadres of toegangscode klopt niet.' : r.status === 429 ? 'Te vaak geprobeerd. Wacht een uur of neem contact op met uw taxateur.' : 'Inloggen lukt nu niet. Probeer het later opnieuw.');
+    const v = await sb.auth.verifyOtp({token_hash: j.token_hash, type: 'magiclink'});
+    if (v.error) throw new Error('Inloggen lukt nu niet. Probeer het later opnieuw.');
+    $('code').value = ''; await start();
+  }catch(err){ const d = document.createElement('div'); d.className = 'fout'; d.textContent = err.message; m.appendChild(d); }
+  k.disabled = false;
+});
+$('uit').addEventListener('click', async () => { await sb.auth.signOut(); window.__KLANTPAK = null; $('frame').src = 'about:blank'; toon(false); });
+start();
+</script>
+</body>
+</html>

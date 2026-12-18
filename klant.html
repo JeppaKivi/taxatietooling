@@ -26,6 +26,8 @@
   #strook button{font:inherit;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:2px 10px;cursor:pointer}
   #strook select{font:inherit;border-radius:6px;border:none;padding:2px 6px}
   #frame{flex:1;border:none;background:#fff;width:100%}
+  html.ingebed #inlog{background:#EEF2F7}
+  html.ingebed .kaart{box-shadow:0 6px 24px rgba(21,68,115,.14)}
   #bericht{flex:1;display:none;align-items:center;justify-content:center;color:#56657C;font-size:14px;text-align:center;padding:30px;line-height:1.6}
 </style>
 </head>
@@ -52,6 +54,18 @@ const SB_KEY = 'sb_publishable_o0lEYAB79EibvczOZtPJ4Q_ljC58vPe';   /* publieke s
 const sb = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'tt-klant-sessie'}});
 const $ = id => document.getElementById(id);
 const TOOLNAAM = {controle_marktwaarde: 'Taxatiecontrole wonen'};
+/* ingebed op een website (iframe) of als losse pagina; per klant in te stellen in Taxatietooling > Extern klantbeheer */
+const INGEBED = (() => { try{ return window.top !== window.self; }catch(e){ return true; } })();
+if (INGEBED) document.documentElement.classList.add('ingebed');
+const OUDER = (() => { try{ if (location.ancestorOrigins && location.ancestorOrigins.length) return new URL(location.ancestorOrigins[location.ancestorOrigins.length - 1]).hostname; }catch(e){}
+  try{ return document.referrer ? new URL(document.referrer).hostname : ''; }catch(e){ return ''; } })().toLowerCase().replace(/^www\./, '');
+const domeinOk = lijst => !lijst || !lijst.length || lijst.some(d => OUDER === d || OUDER.endsWith('.' + d));
+async function toegangOk(){
+  const r = await sb.rpc('klant_portaal_mij'); const t = r.data || {wijze: 'beide', domeinen: []};
+  if (t.wijze === 'ingebed' && (!INGEBED || !domeinOk(t.domeinen))) return 'Deze controle is alleen te openen via de website van uw taxateur.';
+  if (t.wijze === 'link' && INGEBED) return 'Deze controle opent alleen als losse pagina. Gebruik de link die u van uw taxateur heeft gekregen.';
+  if (t.wijze === 'beide' && INGEBED && !domeinOk(t.domeinen)) return 'Deze controle is niet te openen vanaf deze website.';
+  return null; }
 let VRIJ = [];
 function toon(werk){ $('inlog').style.display = werk ? 'none' : 'flex'; $('werk').style.display = werk ? 'flex' : 'none'; }
 function bericht(t){ $('frame').style.display = 'none'; const b = $('bericht'); b.style.display = 'flex'; b.textContent = t; }
@@ -72,6 +86,8 @@ async function open(v){
 async function start(){
   const s = (await sb.auth.getSession()).data.session;
   if (!s){ toon(false); return; }
+  const nee = await toegangOk().catch(() => null);
+  if (nee){ await sb.auth.signOut(); toon(false); const d = document.createElement('div'); d.className = 'fout'; d.textContent = nee; $('msg').innerHTML = ''; $('msg').appendChild(d); return; }
   toon(true); $('wie').textContent = s.user.email;
   const r = await sb.from('klant_vrijgave').select('klant_code, tool_code, bestand, kijker, versie, op').eq('actief', true).order('op', {ascending: false});
   const gezien = new Set(); VRIJ = (r.data || []).filter(v => { const k = v.klant_code + '|' + v.tool_code; if (gezien.has(k)) return false; gezien.add(k); return true; });

@@ -82,6 +82,13 @@ body.tb-slepen,body.tb-slepen *{cursor:grabbing !important;user-select:none}
 #inlog .knop.prim{width:100%;margin-top:18px;padding:11px}
 .melding{font-size:12.5px;margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--paper-dim);line-height:1.5}
 .melding.fout{border-left:3px solid var(--bad)} .melding.ok{border-left:3px solid var(--ok)}
+#ex-body .exk{border:1px solid var(--hairline,#dde3ea);border-radius:12px;padding:14px 16px;margin:0 0 14px;background:var(--paper,#fff)}
+#ex-body .exk h3{margin:0 0 10px;font-size:16px} #ex-body .exk h4{margin:14px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft,#56657c)}
+#ex-body table{width:100%;border-collapse:collapse;font-size:12.5px} #ex-body td,#ex-body th{padding:5px 8px;border-bottom:1px solid var(--hairline,#e5e9ef);text-align:left;vertical-align:middle} #ex-body th{font-weight:600;color:var(--ink-soft,#56657c);font-size:11.5px}
+#ex-body input[type=text],#ex-body input[type=email]{min-width:0} #ex-body .ex-code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--paper-dim,#f2f5f8);border-radius:6px;padding:6px 8px;display:block;white-space:pre-wrap;word-break:break-all;margin-top:4px}
+#ex-body .ex-wijze label{display:inline-flex;gap:5px;align-items:center;margin-right:14px;font-size:12.5px}
+#ex-body .ex-tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600} #ex-body .ex-tag.aan{background:#e3f3e8;color:#1e7a43} #ex-body .ex-tag.uit{background:#f1f2f4;color:#6b7686}
+
 .klein{font-size:12px;color:var(--ink-soft)}
 /* ---------- menu ---------- */
 #menu{max-width:var(--menuW,1560px);margin:0 auto;padding:22px 16px 40px;position:relative}
@@ -502,7 +509,7 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
     </div>
     <section class="beheer verborgen" id="beheerblok"><header class="sectiekop" id="beheerkop" title="klik om in of uit te klappen"><h2><span class="bh-pijl">▾</span> Beheer</h2><span class="klein">alleen zichtbaar voor de beheerder</span></header>
       <div class="paneel tabpaneel">
-        <div class="tabs" role="tablist"><button data-tab="team" class="aan">Team</button><button data-tab="code">Codes &amp; back-up</button><button data-tab="toolsbeheer">Tools beheren</button><button data-tab="gebruik">Gebruik</button><button data-tab="log">Logboek</button></div>
+        <div class="tabs" role="tablist"><button data-tab="team" class="aan">Team</button><button data-tab="code">Codes &amp; back-up</button><button data-tab="toolsbeheer">Tools beheren</button><button data-tab="gebruik">Gebruik</button><button data-tab="extern">Extern klantbeheer</button><button data-tab="log">Logboek</button></div>
         <div class="pane" data-pane="team"><div class="tabelwrap"><table id="teamtabel"></table></div>
         <div class="rij"><input id="t-naam" placeholder="naam"><input id="t-email" placeholder="mailadres" type="email"><select id="t-rol"><option value="taxateur">taxateur</option><option value="admin">admin</option></select><button class="knop klein prim" id="t-toe">Toevoegen</button></div>
         <p class="klein" style="margin:8px 0 0">Er wordt geen mail verstuurd. Stuur zelf de link en de teamcode. Uitzetten = direct geen toegang meer.</p>
@@ -531,6 +538,7 @@ th{font:800 9.5px var(--body);text-transform:uppercase;letter-spacing:.8px;color
         <div class="tabelwrap"><table class="log" id="gtabel"></table></div>
         <p style="margin:16px 0 6px"><b>Recent</b></p><div class="tabelwrap"><table class="log" id="grecent"></table></div>
         <p class="klein" style="margin:8px 0 0">Telt het openen van het hoofdmenu en van elke tool, hoogstens één keer per half uur per tool en klant. Ook nieuwe tools tellen vanzelf mee. Regels ouder dan 12 maanden vervallen automatisch.</p></div>
+        <div class="pane verborgen" data-pane="extern"><p class="klein" style="margin:0 0 10px">Alles voor de eindklant: wat is vrijgegeven, wie kan inloggen en hoe de klant binnenkomt (losse link of ingebed op een website). Vrijgeven doe je in de tool zelf, via <b>Klantweergave</b>.</p><div id="ex-body"><span class="klein">laden…</span></div><div id="ex-msg"></div></div>
         <div class="pane verborgen" data-pane="log" id="logblok"><div class="rij" style="margin:0 0 10px"><span class="klein" id="logtel">wijzigingen</span><select id="logtool" style="flex:0 0 auto;min-width:160px"><option value="">alle tools</option></select><select id="logklant" style="flex:0 0 auto;min-width:160px"><option value="">alle klanten</option></select><span id="logkop" class="verborgen"></span><span style="flex:1"></span><button class="knop klein" id="logxls" title="Alle wijzigingen (met de gekozen tool en klant) als Excel-bestand, niet alleen deze pagina">⤓ Excel</button></div><div class="tabelwrap"><table class="log" id="logtabel"></table></div><div class="logpager" id="logpager"></div></div>
       </div>
     </section>
@@ -637,7 +645,7 @@ function renderGroet(){
 /* ---------- beheer-tabbladen ---------- */
 let TAB = LSH.get('tab', 'team');
 function zetTab(t){ TAB = t; LSH.set('tab', t); document.querySelectorAll('#beheerblok .tabs [data-tab]').forEach(b => b.classList.toggle('aan', b.dataset.tab === t));
-  document.querySelectorAll('#beheerblok [data-pane]').forEach(p => p.classList.toggle('verborgen', p.dataset.pane !== t)); if (t === 'log') laadLog(); if (t === 'gebruik') laadGebruik(); }
+  document.querySelectorAll('#beheerblok [data-pane]').forEach(p => p.classList.toggle('verborgen', p.dataset.pane !== t)); if (t === 'log') laadLog(); if (t === 'gebruik') laadGebruik(); if (t === 'extern') laadExtern(); }
 document.querySelectorAll('#beheerblok .tabs [data-tab]').forEach(b => b.onclick = () => zetTab(b.dataset.tab));
 /* Beheer in-/uitklappen (bv. bij scherm delen); per computer onthouden */
 $('beheerblok').classList.toggle('dicht', !!LSH.get('beheerDicht', false));
@@ -1895,6 +1903,63 @@ async function laadGebruik(){
     || '<tr><td colspan="3" class="m">nog niets in deze periode</td></tr>');
 }
 $('gperiode').addEventListener('change', e => { LSH.set('gperiode', e.target.value); laadGebruik(); });
+/* ---------- Extern klantbeheer: vrijgaven, klantaccounts en toegang via een website ---------- */
+const KLANT_URL = 'https://jeppakivi.github.io/taxatietooling/klant.html';
+let EX = null;
+const exMsg = (t, fout) => { $('ex-msg').innerHTML = t ? '<div class="melding ' + (fout ? 'fout' : 'ok') + '">' + t + '</div>' : ''; };
+const exCode = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(14); crypto.getRandomValues(r); return [...r].map(x => a[x % a.length]).join('').replace(/(.{4})(.{5})(.{5})/, '$1-$2-$3'); };
+async function laadExtern(){
+  if (TAB !== 'extern' || !EFF().admin) return;
+  const [v, a, p, w] = await Promise.all([sb.from('klant_vrijgave').select('id, klant_code, tool_code, versie, door, op, actief, samenvatting').order('op', {ascending: false}),
+    sb.from('klantaccounts').select('email, klant_code, naam, actief, op, laatst_ingelogd').order('op'), sb.from('klant_portaal').select('*'),
+    sb.from('klant_weergave').select('klant_code, tool_code, door, op')]);
+  const fout = [v, a, p, w].find(x => x.error); if (fout){ $('ex-body').innerHTML = '<div class="melding fout">' + esc(fout.error.message) + '</div>'; return; }
+  EX = {v: v.data || [], a: a.data || [], p: p.data || [], w: w.data || []};
+  tekenExtern();
+}
+function tekenExtern(){
+  const naamK = c => (KLANTEN_ALLE.find(k => k.code === c) || {}).naam || c, naamT = c => (ALLETOOLS.find(t => t.code === c) || {}).naam || c, wie = e => (TEAM.find(t => t.email === e) || {}).naam || e || '';
+  const dat = t => t ? new Date(t).toLocaleString('nl-NL', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+  const codes = [...new Set([...EX.v, ...EX.a, ...EX.p, ...EX.w].map(x => x.klant_code))];
+  if (!codes.length){ $('ex-body').innerHTML = '<p class="klein">Nog geen klant met een klantweergave. Open een tool bij een klant en kies <b>Klantweergave</b> in het titelmenu.</p>'; return; }
+  $('ex-body').innerHTML = codes.map(k => {
+    const vr = EX.v.filter(x => x.klant_code === k), act = vr.filter(x => x.actief), acc = EX.a.filter(x => x.klant_code === k), po = EX.p.find(x => x.klant_code === k) || {wijze: 'beide', domeinen: []};
+    const vrH = act.length ? '<table><tr><th>Tool</th><th>Vrijgegeven</th><th>Door</th><th>Gegevens</th><th>Inhoud</th><th></th></tr>' + act.map(x => { const s = x.samenvatting || {};
+        return '<tr><td>' + esc(naamT(x.tool_code)) + '</td><td>' + esc(dat(x.op)) + '</td><td>' + esc(wie(x.door)) + '</td><td>' + esc(x.versie || '') + '</td><td>' + (s.n || '?') + ' complexen · ' + ((s.kolommen || []).length || '?') + ' kolommen · tool ' + esc(s.tool || '') + '</td><td><button class="knop klein" data-ex-trek="' + x.id + '">Intrekken</button></td></tr>'; }).join('') + '</table>'
+      : '<p class="klein">Niets vrijgegeven' + (vr.length ? ' (' + vr.length + ' eerdere vrijgave' + (vr.length > 1 ? 'n' : '') + ' ingetrokken of vervangen)' : '') + '. Vrijgeven doe je in de tool via <b>Klantweergave</b>.</p>';
+    const accH = '<table><tr><th>Naam</th><th>Mailadres</th><th>Status</th><th>Laatst ingelogd</th><th></th></tr>' + (acc.map(x => '<tr><td>' + esc(x.naam || '') + '</td><td>' + esc(x.email) + '</td><td><span class="ex-tag ' + (x.actief ? 'aan' : 'uit') + '">' + (x.actief ? 'actief' : 'uit') + '</span></td><td class="klein">' + (x.laatst_ingelogd ? esc(dat(x.laatst_ingelogd)) : 'nog niet') + '</td><td style="white-space:nowrap"><button class="knop klein" data-ex-aan="' + esc(x.email) + '" data-k="' + esc(k) + '" data-naam="' + esc(x.naam || '') + '" data-akt="' + (x.actief ? 0 : 1) + '">' + (x.actief ? 'Uitzetten' : 'Aanzetten') + '</button> <button class="knop klein" data-ex-code="' + esc(x.email) + '" data-k="' + esc(k) + '" data-naam="' + esc(x.naam || '') + '">Nieuwe code</button></td></tr>').join('') || '<tr><td colspan="5" class="klein">Nog geen accounts.</td></tr>') + '</table>'
+      + '<div class="rij"><input type="text" id="ex-n-' + esc(k) + '" placeholder="naam (bijv. afdeling of persoon)" style="flex:1 1 160px"><input type="email" id="ex-e-' + esc(k) + '" placeholder="mailadres" style="flex:1 1 200px"><button class="knop klein prim" data-ex-nieuw="' + esc(k) + '">Account toevoegen</button></div>';
+    const link = KLANT_URL, snip = '<iframe src="' + KLANT_URL + '" title="Taxatiecontrole" style="width:100%;height:85vh;border:0" allow="clipboard-write"></iframe>';
+    const wz = (val, t) => '<label><input type="radio" name="ex-w-' + esc(k) + '" value="' + val + '"' + (po.wijze === val ? ' checked' : '') + '>' + t + '</label>';
+    const toeH = '<div class="ex-wijze">' + wz('beide', 'Link én ingebed') + wz('ingebed', 'Alleen ingebed op een website') + wz('link', 'Alleen als losse link') + '</div>'
+      + '<div class="rij"><input type="text" id="ex-d-' + esc(k) + '" value="' + esc((po.domeinen || []).join(', ')) + '" placeholder="website(s) waar het mag staan, bijv. dvdvtaxaties.nl" style="flex:1 1 300px"><button class="knop klein prim" data-ex-toe="' + esc(k) + '">Opslaan</button></div>'
+      + '<p class="klein" style="margin:8px 0 2px"><b>Losse link</b> (opent als eigen pagina):</p><span class="ex-code">' + esc(link) + '</span>'
+      + '<p class="klein" style="margin:10px 0 2px"><b>Ingebed op een website</b> (de klant blijft op die site, bijv. in een tegel of pagina). Deze regel plakt de webbouwer in de pagina:</p><span class="ex-code">' + esc(snip) + '</span>'
+      + '<p class="klein" style="margin:8px 0 0">Bij <b>alleen ingebed</b> logt de klant uit zodra hij de pagina buiten de opgegeven website opent. Laat het veld leeg om elke website toe te staan. Inloggen blijft altijd nodig.</p>';
+    return '<div class="exk"><h3>' + esc(naamK(k)) + '</h3><h4>Vrijgegeven</h4>' + vrH + '<h4>Wie kan inloggen</h4>' + accH + '<h4>Toegang</h4>' + toeH + '</div>';
+  }).join('');
+}
+$('ex-body').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b) return; exMsg('');
+  try{
+    if (b.dataset.exTrek){ if (b.dataset.zeker !== '1'){ b.dataset.zeker = '1'; b.textContent = 'Zeker? Klik nog eens'; setTimeout(() => { if (b.isConnected){ b.dataset.zeker = ''; b.textContent = 'Intrekken'; } }, 6000); return; }
+      const r = await sb.from('klant_vrijgave').update({actief: false}).eq('id', +b.dataset.exTrek); if (r.error) throw new Error(r.error.message); exMsg('Ingetrokken: de klant ziet deze vrijgave niet meer.'); return laadExtern(); }
+    if (b.dataset.exNieuw){ const k = b.dataset.exNieuw, e = $('ex-e-' + k).value.trim().toLowerCase(), n = $('ex-n-' + k).value.trim(), c = exCode();
+      if (!e || !e.includes('@')) throw new Error('Vul een geldig mailadres in.');
+      const r = await sb.rpc('beheer_klantaccount', {p_email: e, p_klant: k, p_naam: n || null, p_actief: true, p_code: c}); if (r.error) throw new Error(r.error.message);
+      exMsg('Account aangemaakt voor <b>' + esc(e) + '</b>. Toegangscode (alleen nu zichtbaar, geef hem zelf door): <span class="ex-code">' + esc(c) + '</span>'); await laadExtern(); return; }
+    if (b.dataset.exCode){ if (b.dataset.zeker !== '1'){ b.dataset.zeker = '1'; b.textContent = 'Zeker? Oude code vervalt'; setTimeout(() => { if (b.isConnected){ b.dataset.zeker = ''; b.textContent = 'Nieuwe code'; } }, 6000); return; }
+      const c = exCode(), r = await sb.rpc('beheer_klantaccount', {p_email: b.dataset.exCode, p_klant: b.dataset.k, p_naam: b.dataset.naam || null, p_actief: true, p_code: c}); if (r.error) throw new Error(r.error.message);
+      exMsg('Nieuwe toegangscode voor <b>' + esc(b.dataset.exCode) + '</b> (alleen nu zichtbaar): <span class="ex-code">' + esc(c) + '</span>'); await laadExtern(); return; }
+    if (b.dataset.exAan){ const r = await sb.rpc('beheer_klantaccount', {p_email: b.dataset.exAan, p_klant: b.dataset.k, p_naam: b.dataset.naam || null, p_actief: b.dataset.akt === '1', p_code: null}); if (r.error) throw new Error(r.error.message);
+      exMsg(b.dataset.akt === '1' ? 'Account aangezet.' : 'Account uitgezet: deze persoon kan niet meer inloggen.'); return laadExtern(); }
+    if (b.dataset.exToe){ const k = b.dataset.exToe, wz = (document.querySelector('input[name="ex-w-' + k + '"]:checked') || {}).value || 'beide';
+      const dom = $('ex-d-' + k).value.split(/[\s,;]+/).map(x => x.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')).filter(Boolean);
+      if (wz === 'ingebed' && !dom.length) throw new Error('Geef bij "alleen ingebed" de website op, anders kan de klant nergens binnenkomen.');
+      const r = await sb.from('klant_portaal').upsert({klant_code: k, wijze: wz, domeinen: dom}); if (r.error) throw new Error(r.error.message); exMsg('Toegang opgeslagen.'); return laadExtern(); }
+  }catch(e){ exMsg(esc(e.message || e), true); }
+});
+
 /* Volledige back-up als één zip: alle tabellen, de formules, de datapakketten per klant en de huidige tools met handleidingen */
 async function maakBackup(meld){
   meld = meld || (() => {});

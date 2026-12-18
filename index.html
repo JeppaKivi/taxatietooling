@@ -1910,11 +1910,11 @@ const exMsg = (t, fout) => { $('ex-msg').innerHTML = t ? '<div class="melding ' 
 const exCode = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(14); crypto.getRandomValues(r); return [...r].map(x => a[x % a.length]).join('').replace(/(.{4})(.{5})(.{5})/, '$1-$2-$3'); };
 async function laadExtern(){
   if (TAB !== 'extern' || !EFF().admin) return;
-  const [v, a, p, w] = await Promise.all([sb.from('klant_vrijgave').select('id, klant_code, tool_code, versie, door, op, actief, samenvatting').order('op', {ascending: false}),
+  const [v, a, p, w, ds, mf] = await Promise.all([sb.from('klant_vrijgave').select('id, klant_code, tool_code, versie, door, op, actief, samenvatting').order('op', {ascending: false}),
     sb.from('klantaccounts').select('email, klant_code, naam, actief, op, laatst_ingelogd').order('op'), sb.from('klant_portaal').select('*'),
-    sb.from('klant_weergave').select('klant_code, tool_code, door, op')]);
+    sb.from('klant_weergave').select('klant_code, tool_code, door, op'), sb.from('datasets').select('klant_code, tool_code, op, meta').eq('status', 'gepubliceerd'), sb.rpc('mf_vigerend')]);
   const fout = [v, a, p, w].find(x => x.error); if (fout){ $('ex-body').innerHTML = '<div class="melding fout">' + esc(fout.error.message) + '</div>'; return; }
-  EX = {v: v.data || [], a: a.data || [], p: p.data || [], w: w.data || []};
+  EX = {v: v.data || [], a: a.data || [], p: p.data || [], w: w.data || [], ds: ds.data || [], mf: (mf && mf.data) || null};
   tekenExtern();
 }
 function tekenExtern(){
@@ -1925,7 +1925,15 @@ function tekenExtern(){
   $('ex-body').innerHTML = codes.map(k => {
     const vr = EX.v.filter(x => x.klant_code === k), act = vr.filter(x => x.actief), acc = EX.a.filter(x => x.klant_code === k), po = EX.p.find(x => x.klant_code === k) || {wijze: 'beide', domeinen: []};
     const vrH = act.length ? '<table><tr><th>Tool</th><th>Vrijgegeven</th><th>Door</th><th>Gegevens</th><th>Inhoud</th><th></th></tr>' + act.map(x => { const s = x.samenvatting || {};
-        return '<tr><td>' + esc(naamT(x.tool_code)) + '</td><td>' + esc(dat(x.op)) + '</td><td>' + esc(wie(x.door)) + '</td><td>' + esc(x.versie || '') + '</td><td>' + (s.n || '?') + ' complexen · ' + ((s.kolommen || []).length || '?') + ' kolommen · tool ' + esc(s.tool || '') + '</td><td><button class="knop klein" data-ex-trek="' + x.id + '">Intrekken</button></td></tr>'; }).join('') + '</table>'
+        /* 2.89: Updaten kan alleen als er na deze vrijgave iets nieuws is: data, toolversie, klantweergave of leidende formule */
+        const nu = new Date(x.op).getTime(), tl = ALLETOOLS.find(t => t.code === x.tool_code) || {}, red = [];
+        const dsN = EX.ds.filter(d => d.klant_code === x.klant_code && d.tool_code === x.tool_code && new Date(d.op).getTime() > nu).sort((a, b) => new Date(b.op) - new Date(a.op))[0];
+        if (dsN) red.push('nieuwe data ingelezen (' + esc((dsN.meta && dsN.meta.versie) || dat(dsN.op)) + ')');
+        if (tl.versie && s.tool && tl.versie !== s.tool) red.push('nieuwe toolversie (' + esc(s.tool) + ' → ' + esc(tl.versie) + ')');
+        const wg = EX.w.find(q => q.klant_code === x.klant_code && q.tool_code === x.tool_code); if (wg && new Date(wg.op).getTime() > nu + 5000) red.push('klantweergave aangepast door ' + esc(wie(wg.door)) + ' (' + esc(dat(wg.op)) + ')');
+        if (EX.mf && EX.mf.op && new Date(EX.mf.op).getTime() > nu) red.push('nieuwe leidende formule (' + esc(EX.mf.naam || '') + ')');
+        return '<tr><td>' + esc(naamT(x.tool_code)) + '</td><td>' + esc(dat(x.op)) + '</td><td>' + esc(wie(x.door)) + '</td><td>' + esc(x.versie || '') + '</td><td>' + (s.n || '?') + ' complexen · ' + ((s.kolommen || []).length || '?') + ' kolommen · tool ' + esc(s.tool || '') + '</td><td style="white-space:nowrap"><button class="knop klein' + (red.length ? ' prim' : '') + '" data-ex-upd="' + x.id + '"' + (red.length ? ' title="' + esc(red.join(' · ').replace(/&[a-z#0-9]+;/g, '')) + '"' : ' disabled title="Er is niets nieuws sinds deze vrijgave"') + '>Updaten</button> <button class="knop klein" data-ex-trek="' + x.id + '">Intrekken</button></td></tr>'
+          + (red.length ? '<tr><td colspan="6" class="klein" style="color:#B07A12">Nieuw sinds deze vrijgave: ' + red.join(' · ') + '</td></tr>' : ''); }).join('') + '</table>'
       : '<p class="klein">Niets vrijgegeven' + (vr.length ? ' (' + vr.length + ' eerdere vrijgave' + (vr.length > 1 ? 'n' : '') + ' ingetrokken of vervangen)' : '') + '. Vrijgeven doe je in de tool via <b>Klantweergave</b>.</p>';
     const accH = '<table><tr><th>Naam</th><th>Mailadres</th><th>Status</th><th>Laatst ingelogd</th><th></th></tr>' + (acc.map(x => '<tr><td>' + esc(x.naam || '') + '</td><td>' + esc(x.email) + '</td><td><span class="ex-tag ' + (x.actief ? 'aan' : 'uit') + '">' + (x.actief ? 'actief' : 'uit') + '</span></td><td class="klein">' + (x.laatst_ingelogd ? esc(dat(x.laatst_ingelogd)) : 'nog niet') + '</td><td style="white-space:nowrap"><button class="knop klein" data-ex-aan="' + esc(x.email) + '" data-k="' + esc(k) + '" data-naam="' + esc(x.naam || '') + '" data-akt="' + (x.actief ? 0 : 1) + '">' + (x.actief ? 'Uitzetten' : 'Aanzetten') + '</button> <button class="knop klein" data-ex-code="' + esc(x.email) + '" data-k="' + esc(k) + '" data-naam="' + esc(x.naam || '') + '">Nieuwe code</button></td></tr>').join('') || '<tr><td colspan="5" class="klein">Nog geen accounts.</td></tr>') + '</table>'
       + '<div class="rij"><input type="text" id="ex-n-' + esc(k) + '" placeholder="naam (bijv. afdeling of persoon)" style="flex:1 1 160px"><input type="email" id="ex-e-' + esc(k) + '" placeholder="mailadres" style="flex:1 1 200px"><button class="knop klein prim" data-ex-nieuw="' + esc(k) + '">Account toevoegen</button></div>';
@@ -1944,6 +1952,13 @@ $('ex-body').addEventListener('click', async ev => {
   try{
     if (b.dataset.exTrek){ if (b.dataset.zeker !== '1'){ b.dataset.zeker = '1'; b.textContent = 'Zeker? Klik nog eens'; setTimeout(() => { if (b.isConnected){ b.dataset.zeker = ''; b.textContent = 'Intrekken'; } }, 6000); return; }
       const r = await sb.from('klant_vrijgave').update({actief: false}).eq('id', +b.dataset.exTrek); if (r.error) throw new Error(r.error.message); exMsg('Ingetrokken: de klant ziet deze vrijgave niet meer.'); return laadExtern(); }
+    if (b.dataset.exUpd){ if (b.dataset.zeker !== '1'){ b.dataset.zeker = '1'; b.textContent = 'Zeker? Klik nog eens'; setTimeout(() => { if (b.isConnected){ b.dataset.zeker = ''; b.textContent = 'Updaten'; } }, 6000); return; }
+      const x = EX.v.find(q => q.id === +b.dataset.exUpd), t = x && ALLETOOLS.find(q => q.code === x.tool_code); if (!t) throw new Error('Tool niet gevonden.');
+      exMsg('Bezig: de tool wordt geopend met de klantweergave en daarna opnieuw vrijgegeven…');
+      openTool(t, x.klant_code);
+      let w = null; for (let i = 0; i < 180; i++){ await new Promise(r => setTimeout(r, 500)); const f = document.querySelector('#toolwrap iframe'); w = f && f.contentWindow; try{ if (w && w.kwVrijgeven && w.telAand && w.eval('RAW.length') > 0) break; }catch(e){} w = null; }
+      if (!w) throw new Error('De tool opent niet of is te oud voor Updaten (nodig: 2.89 of nieuwer).');
+      await new Promise(r => setTimeout(r, 1500)); await w.kwVrijgeven(); return; }
     if (b.dataset.exNieuw){ const k = b.dataset.exNieuw, e = $('ex-e-' + k).value.trim().toLowerCase(), n = $('ex-n-' + k).value.trim(), c = exCode();
       if (!e || !e.includes('@')) throw new Error('Vul een geldig mailadres in.');
       const r = await sb.rpc('beheer_klantaccount', {p_email: e, p_klant: k, p_naam: n || null, p_actief: true, p_code: c}); if (r.error) throw new Error(r.error.message);

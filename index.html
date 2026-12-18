@@ -704,6 +704,7 @@ const TS_STIJL = {
   parameterlab:         {cat: 'Methodiek · lab', al: '#F26430', ad: '#FF8A5B', s: '#DCE6F5', ll: '#2456A6', ld: '#9CC1F2', c: '#1D4F86'},
   bollengrafiek:        {cat: 'Markt · referenties', al: '#F26430', ad: '#FF8A5B', s: '#DDE2F5', ll: '#4F63B5', ld: '#B9C3F2', c: '#43518F'},
   controle_bog:         {cat: 'Niet-wonen · toetsen', al: '#C8463C', ad: '#F28B7F', s: '#F6DCD9', ll: '#9A3128', ld: '#F2A39B', c: '#9A3128'},
+  controle_parkeren:    {cat: 'Parkeren · toetsen', al: '#C8463C', ad: '#F28B7F', s: '#F6DCD9', ll: '#9A3128', ld: '#F2A39B', c: '#9A3128'},
   bog_mog_zog:          {cat: 'Niet-wonen · markthuur', al: '#E08A2E', ad: '#F29A3E', s: '#FBE6CF', ll: '#B5620F', ld: '#F6C38A', c: '#8A4D10'},
   disconteringsvoet:    {cat: 'Methodiek · rendement', al: '#B5652A', ad: '#F0A56E', s: '#F4E1D2', ll: '#A85A22', ld: '#F0B98C', c: '#8A4A1C'},
   grondwaarde:          {cat: 'Markt · grond', al: '#F26430', ad: '#FF8A5B', s: '#DCEBE3', ll: '#2F7A56', ld: '#9AD8B8', c: '#245E43'},
@@ -712,6 +713,13 @@ const TS_STIJL = {
 /* Controletool BOG: margebalken per vastgoedtype (typekleuren bk1–bk5), streep = taxatie: binnen marge in inkt, buiten marge in de accentkleur */
 TS_ILL.controle_bog = [[1, 96, 70, 138, 0], [2, 76, 84, 186, 1], [3, 116, 66, 150, 0], [4, 88, 62, 58, 1], [5, 68, 78, 108, 0]].map(([n, x, w, m, uit], i) => { const y = 7 + i * 16.4;
   return `<rect x="10" y="${y}" width="11" height="11" rx="2.5" class="bk${n}"/><rect x="32" y="${y + 2}" width="222" height="7" rx="3.5" fill="var(--tx)" fill-opacity=".45"/><rect x="${x}" y="${y + 2}" width="${w}" height="7" rx="3.5" fill="#3B9C5F" fill-opacity=".62"/><rect x="${m}" y="${y - 2}" width="3.4" height="15" rx="1.7" fill="var(${uit ? '--ta' : '--ti'})"/>`; }).join('');
+/* Parkeren: rij parkeervakken van boven, auto's in inkt, één auto in de accentkleur (aandacht), P-bord rechts */
+TS_ILL.controle_parkeren = (() => { const x0 = 14, w = 29, vol = {0: 1, 1: .55, 3: 1, 4: 'a', 6: .55}; let s = `<path d="M${x0} 8 H${x0 + 7 * w}" stroke="var(--tx)" stroke-width="1.5"/>`;
+  for (let i = 0; i <= 7; i++) s += `<path d="M${x0 + i * w} 8 V60" stroke="var(--tx)" stroke-width="1.5"/>`;
+  Object.entries(vol).forEach(([i, o]) => { const cx = x0 + i * w + w / 2, f = o === 'a' ? 'var(--ta)' : 'var(--ti)', op = o === 'a' ? 1 : o;
+    s += `<g opacity="${op}"><rect x="${cx - 8.5}" y="16" width="17" height="35" rx="5" fill="${f}"/><rect x="${cx - 6}" y="23" width="12" height="7" rx="2" fill="var(--tb)" fill-opacity=".8"/><rect x="${cx - 6}" y="41" width="12" height="4.5" rx="1.6" fill="var(--tb)" fill-opacity=".6"/></g>`; });
+  s += `<path d="M${x0} 76 H254" stroke="var(--tm)" stroke-width="1.5" stroke-dasharray="6 5"/><path d="M242 32 V60" stroke="var(--tx)" stroke-width="2"/><rect x="230" y="8" width="24" height="24" rx="5" fill="var(--ti)"/><text x="242" y="26" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="700" fill="var(--tb)">P</text>`;
+  return s; })();
 /* één tooltegel in stijl C. o: {cls, attr, ver, pil, open, badges, compact, binnenkort} */
 function tsTegel(code, naam, o){
   const s = TS_STIJL[code] || TS_STIJL._, ill = TS_ILL[code] || '<rect x="60" y="14" width="144" height="64" rx="8" fill="none" stroke="var(--tx)" stroke-dasharray="4 3"/>';

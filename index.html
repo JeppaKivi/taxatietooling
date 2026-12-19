@@ -1441,9 +1441,14 @@ function ttPakRijen(tool, J){
 }
 async function basisDoor(tool, klant, datasetId, J){
   try { const rijen = ttPakRijen(tool, J); if (!rijen.length) return false;
-    for (let i = 0; i < rijen.length; i += 2000){ const r = await sb.rpc('beheer_basis_laad', {p_klant: klant, p_tool: tool, p_dataset: datasetId, p_wis: i === 0, p_rows: rijen.slice(i, i + 2000)}); if (r.error) return false; }
+    /* kleine batches (500): grote batches liepen tegen de tijdslimiet van de database aan en vielen dan stil weg */
+    const B = 500;
+    for (let i = 0; i < rijen.length; i += B){ const args = {p_klant: klant, p_tool: tool, p_dataset: datasetId, p_wis: i === 0, p_rows: rijen.slice(i, i + B)};
+      let r = await sb.rpc('beheer_basis_laad', args);
+      if (r.error){ await new Promise(res => setTimeout(res, 1500)); r = await sb.rpc('beheer_basis_laad', args); }
+      if (r.error){ console.error('Basisdatabase: doorzetten ' + tool + ' gestopt bij regel ' + i + ' van ' + rijen.length + ': ' + r.error.message); return false; } }
     return true;
-  } catch (e){ return false; }
+  } catch (e){ console.error('Basisdatabase: doorzetten ' + tool + ' mislukt: ' + (e.message || e)); return false; }
 }
 async function openTool(tool, klantCode, startView = null){
   if (tool && tool.code === 'controle_marktwaarde' && klantCode){ const va = mfVoor(klantCode); if (va && !ALS) mfZetGezien(klantCode, va.versie); }

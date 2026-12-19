@@ -1439,7 +1439,10 @@ function ttPakRijen(tool, J){
   }
   const m = new Map(); for (const x of uit) if (x.s) m.set(x.n + '|' + x.s, x); return [...m.values()];   /* dubbele sleutels: de laatste telt */
 }
-async function basisDoor(tool, klant, datasetId, J){
+/* zolang er nog doorgezet wordt: waarschuwen bij herladen of sluiten, anders blijft de supertabel half gevuld */
+let BASISBEZIG = 0; addEventListener('beforeunload', e => { if (BASISBEZIG > 0){ e.preventDefault(); e.returnValue = ''; } });
+async function basisDoor(tool, klant, datasetId, J){ BASISBEZIG++; try { return await basisDoorKern(tool, klant, datasetId, J); } finally { BASISBEZIG--; } }
+async function basisDoorKern(tool, klant, datasetId, J){
   try { const rijen = ttPakRijen(tool, J); if (!rijen.length) return false;
     /* kleine batches (500): grote batches liepen tegen de tijdslimiet van de database aan en vielen dan stil weg */
     const B = 500;
